@@ -5,6 +5,10 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **K8s 空模板崩溃修复、Compose 长语法端口暴露与 SAST 默认目录剪枝（Round #37）**：
+  - 修复 `IaCScanner._scan_kubernetes_yaml()` 遇到 `template: null` 或 `jobTemplate: null` 时因 `NoneType.get()` 抛出 `AttributeError` 崩溃的缺陷；
+  - 扩展 `IaCScanner._scan_docker_compose()` 支持长语法字典格式端口（`host_ip: "0.0.0.0"` + `published: 5432`）公网暴露检测；
+  - 修复 `CodeSecurityScanner.scan_directory()` 在自定义空 `exclude_patterns` 时未跳过 `DEFAULT_EXCLUDE_DIRS`（如 `node_modules`、`.git`）的问题。
 - **依赖解析目录剪枝、复合版本约束截断与 npm 字典型许可证兼容修复（Round #36）**：
   - 修复 `DependencyParser.parse_repository()` 遍历目录时未按 `exclude_patterns` 提前剪枝子目录的性能与排除缺陷；
   - 修复 `_parse_pyproject_toml()` 解析 `[tool.poetry.dependencies]` 复合版本约束（如 `">=0.27.0, <1.0"`）时保留 `,` 后半段导致 PURL 与 CVE 版本比对失真的问题；

@@ -217,25 +217,31 @@ class IaCScanner:
             ports = svc.get("ports") or []
             if isinstance(ports, list):
                 for p in ports:
-                    p_str = str(p).strip().strip("'\"")
-                    if p_str.startswith("0.0.0.0:"):
+                    if isinstance(p, dict):
+                        host_ip = str(p.get("host_ip") or "").strip()
+                        host_port = str(p.get("published") or "").strip()
+                        p_str = f"{host_ip}:{host_port}"
+                        is_public = host_ip in ("0.0.0.0", "::")
+                    else:
+                        p_str = str(p).strip().strip("'\"")
                         segs = p_str.split(":")
                         host_port = segs[1] if len(segs) >= 2 else ""
-                        if host_port in SENSITIVE_EXPOSED_PORTS:
-                            ln = self._find_line(lines, p_str)
-                            findings.append(
-                                CodeSecurityFinding(
-                                    rule_id="OG-IAC-003",
-                                    rule_name="Sensitive Database/Admin Port Exposed on 0.0.0.0",
-                                    cwe_id="CWE-284",
-                                    severity=Severity.HIGH,
-                                    file_path=rel,
-                                    line_number=ln,
-                                    snippet=f"{svc_name}: ports: {p_str}",
-                                    description=f"服务 `{svc_name}` 将敏感端口 `{host_port}` 绑定至全网地址 `0.0.0.0`，易遭公网扫描与未授权访问。",
-                                    remediation=f"将端口绑定限制为本地回环 `127.0.0.1:{host_port}:...` 或仅在内部容器网络通信。",
-                                )
+                        is_public = p_str.startswith("0.0.0.0:")
+                    if is_public and host_port in SENSITIVE_EXPOSED_PORTS:
+                        ln = self._find_line(lines, host_port)
+                        findings.append(
+                            CodeSecurityFinding(
+                                rule_id="OG-IAC-003",
+                                rule_name="Sensitive Database/Admin Port Exposed on 0.0.0.0",
+                                cwe_id="CWE-284",
+                                severity=Severity.HIGH,
+                                file_path=rel,
+                                line_number=ln,
+                                snippet=f"{svc_name}: ports: {p_str}",
+                                description=f"服务 `{svc_name}` 将敏感端口 `{host_port}` 绑定至全网地址 `0.0.0.0`，易遭公网扫描与未授权访问。",
+                                remediation=f"将端口绑定限制为本地回环 `127.0.0.1:{host_port}:...` 或仅在内部容器网络通信。",
                             )
+                        )
         return findings
 
     def _scan_kubernetes_yaml(self, content: str, rel: str) -> List[CodeSecurityFinding]:
@@ -259,15 +265,13 @@ class IaCScanner:
                 if kind == "Pod":
                     pod_spec = spec
                 elif kind == "CronJob":
-                    pod_spec = (
-                        spec.get("jobTemplate", {})
-                        .get("spec", {})
-                        .get("template", {})
-                        .get("spec", {})
-                        or {}
-                    )
+                    jt = spec.get("jobTemplate") or {}
+                    jt_spec = (jt.get("spec") if isinstance(jt, dict) else {}) or {}
+                    tmpl = (jt_spec.get("template") if isinstance(jt_spec, dict) else {}) or {}
+                    pod_spec = (tmpl.get("spec") if isinstance(tmpl, dict) else {}) or {}
                 else:
-                    pod_spec = spec.get("template", {}).get("spec", {}) or {}
+                    tmpl = spec.get("template") or {}
+                    pod_spec = (tmpl.get("spec") if isinstance(tmpl, dict) else {}) or {}
             if not isinstance(pod_spec, dict):
                 continue
 

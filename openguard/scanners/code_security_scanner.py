@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from typing import List, Tuple
 
-from openguard.config import AuditConfig, is_path_excluded
+from openguard.config import AuditConfig, DEFAULT_EXCLUDE_DIRS, is_path_excluded
 from openguard.models import CodeSecurityFinding, Severity
 
 JS_SAST_PATTERNS: List[Tuple[str, str, str, Severity, re.Pattern[str], str, str]] = [
@@ -59,7 +59,8 @@ class CodeSecurityScanner:
             rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
             dirnames[:] = [
                 d for d in sorted(dirnames)
-                if not is_path_excluded(f"{rel_dir}/{d}/" if rel_dir != "." else f"{d}/", self.config.exclude_patterns)
+                if d not in DEFAULT_EXCLUDE_DIRS
+                and not is_path_excluded(f"{rel_dir}/{d}/" if rel_dir != "." else f"{d}/", self.config.exclude_patterns)
             ]
             for fname in sorted(filenames):
                 fpath = Path(dirpath) / fname

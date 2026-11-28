@@ -669,3 +669,19 @@
 - 新增 `tests/test_v44_dep_parser_excludes_and_versions.py`（1 项回归测试），全量单测增至 **157 / 157 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #37 — 2026-11-29 02:35–02:41
+
+### 核心修复与优化
+1. **云原生 IaC 扫描器健壮性与覆盖面加固（`openguard/scanners/iac_scanner.py`）**：
+   - 修复 `_scan_kubernetes_yaml()` 在解析 `template:` / `jobTemplate:` 值为 YAML `null`（`None`）时触发 `AttributeError: 'NoneType' object has no attribute 'get'` 的崩溃隐患；
+   - 为 `_scan_docker_compose()` 补充 Docker Compose 长语法端口字典（`{"target": 5432, "published": 5432, "host_ip": "0.0.0.0"}`）公网暴露检测。
+2. **SAST 目录遍历默认排除保护（`openguard/scanners/code_security_scanner.py`）**：
+   - 在 `scan_directory()` 中显式过滤 `DEFAULT_EXCLUDE_DIRS`，确保即使传入空 `exclude_patterns` 也不会误扫 `.git`、`node_modules` 或 `.venv`。
+
+### 验证结果
+- 新增 `tests/test_v45_k8s_null_and_sast_excludes.py`（3 项回归测试），全量单测增至 **160 / 160 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
