@@ -148,8 +148,11 @@ def _extract_python_ai_assets(content: str, rel: str) -> List[AIAsset]:
             fn_name = node.func.attr
 
         # 1. HuggingFace *.from_pretrained("org/model", revision="...")
-        if fn_name == "from_pretrained" and node.args:
-            first = node.args[0]
+        if fn_name == "from_pretrained":
+            first = node.args[0] if node.args else next(
+                (kw.value for kw in node.keywords if kw.arg == "pretrained_model_name_or_path"),
+                None,
+            )
             if isinstance(first, ast.Constant) and isinstance(first.value, str):
                 model_id = first.value.strip()
                 if model_id and (HF_REPO_ID_RE.match(model_id) or len(model_id) >= 4):
@@ -174,8 +177,11 @@ def _extract_python_ai_assets(content: str, rel: str) -> List[AIAsset]:
                     )
 
         # 2. HuggingFace load_dataset("org/dataset")
-        elif fn_name == "load_dataset" and node.args:
-            first = node.args[0]
+        elif fn_name == "load_dataset":
+            first = node.args[0] if node.args else next(
+                (kw.value for kw in node.keywords if kw.arg == "path"),
+                None,
+            )
             if isinstance(first, ast.Constant) and isinstance(first.value, str):
                 ds_id = first.value.strip()
                 if ds_id and ds_id.lower() not in ("json", "csv", "parquet", "text", "arrow"):
@@ -194,7 +200,7 @@ def _extract_python_ai_assets(content: str, rel: str) -> List[AIAsset]:
                             version=rev,
                             format_name="HuggingFace Dataset",
                             purl=f"pkg:huggingface-dataset/{ds_id}" + (f"@{rev}" if rev != "unspecified" else ""),
-                            pinned=rev != "unspecified",
+                            pinned=rev != "unspecified" and rev.lower() != "main",
                         )
                     )
 

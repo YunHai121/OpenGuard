@@ -4,6 +4,11 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 
 ## [Unreleased]
 
+### Improved
+- **ML 模型 Pickle 绕过 Gadget 扩容与 AIBOM HuggingFace 关键字参数发现（Round #38）**：
+  - 扩展 `MLModelScanner` 危险指令表覆盖 `builtins.open`、`pickle.loads`/`_pickle.loads`、`dill.loads`、`cloudpickle.loads` 与 `torch.hub.load` 等反序列化绕过原语；
+  - 增强 `aibom.discover_ai_assets()` 支持 `from_pretrained(pretrained_model_name_or_path=...)` 与 `load_dataset(path=...)` 关键字传参提取，并将 `load_dataset(..., revision="main")` 准确标记为未锁定版本（`pinned=False`）。
+
 ### Fixed & Hardened
 - **K8s 空模板崩溃修复、Compose 长语法端口暴露与 SAST 默认目录剪枝（Round #37）**：
   - 修复 `IaCScanner._scan_kubernetes_yaml()` 遇到 `template: null` 或 `jobTemplate: null` 时因 `NoneType.get()` 抛出 `AttributeError` 崩溃的缺陷；

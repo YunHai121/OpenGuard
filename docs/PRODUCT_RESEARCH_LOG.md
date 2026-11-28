@@ -685,3 +685,19 @@
 - 新增 `tests/test_v45_k8s_null_and_sast_excludes.py`（3 项回归测试），全量单测增至 **160 / 160 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #38 — 2026-11-29 03:35–03:41
+
+### 核心修复与优化
+1. **ML 模型反序列化绕过 Gadget 扩容（`openguard/scanners/ml_model_scanner.py`）**：
+   - 在 `DANGEROUS_CALLABLES` 中增补 `builtins.open` / `__builtin__.open`、`pickle.loads` / `_pickle.loads`、`dill.loads`、`cloudpickle.loads` 与 `torch.hub.load`，拦截任意文件写入与嵌套反序列化绕过载荷。
+2. **CycloneDX 1.6 AIBOM 关键字参数发现与版本锁定校验（`openguard/aibom.py`）**：
+   - 支持提取 `from_pretrained(pretrained_model_name_or_path=...)` 与 `load_dataset(path=...)` 关键字参数调用；
+   - 修复 `load_dataset(..., revision="main")` 被误判为已锁定（`pinned=True`）的边界问题。
+
+### 验证结果
+- 新增 `tests/test_v46_ml_gadgets_and_aibom_kwargs.py`（2 项回归测试），全量单测增至 **162 / 162 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
