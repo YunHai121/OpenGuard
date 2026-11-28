@@ -256,10 +256,15 @@ class CIWorkflowScanner:
             return []
 
         findings: List[CodeSecurityFinding] = []
+        image_block_indent: Optional[int] = None
         for idx, raw in enumerate(content.splitlines(), start=1):
             stripped = raw.strip()
             if not stripped or stripped.startswith("#") or "openguard: ignore" in stripped.lower():
                 continue
+
+            indent = len(raw) - len(raw.lstrip(" "))
+            if image_block_indent is not None and indent <= image_block_indent:
+                image_block_indent = None
 
             if PIPE_TO_SHELL_RE.search(raw):
                 findings.append(
@@ -291,7 +296,13 @@ class CIWorkflowScanner:
                     )
                 )
 
+            if re.match(r"^\s*image\s*:\s*(?:#.*)?$", raw, re.I):
+                image_block_indent = indent
+                continue
+
             m_img = re.match(r"^\s*image\s*:\s*['\"]?([^'\"#\s]+)['\"]?\s*(?:#.*)?$", raw, re.I)
+            if not m_img and image_block_indent is not None:
+                m_img = re.match(r"^\s*name\s*:\s*['\"]?([^'\"#\s]+)['\"]?\s*(?:#.*)?$", raw, re.I)
             if m_img:
                 img_ref = m_img.group(1)
                 if not img_ref.startswith("$") and (

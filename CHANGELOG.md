@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Improved
+- **GitLab CI `image.name` 对象语法与 Dockerfile 多行续行指令检测（Round #39）**：
+  - 扩展 `CIWorkflowScanner._scan_gitlab_ci()` 支持 GitLab CI `image:\n  name: <ref>` 对象语法的 `:latest`/未锁标签检测（`OG-CI-006`）；
+  - 扩展 `DockerfileScanner` 拼接反斜杠（`\`）多行续行指令以检出跨行 `RUN curl ... \\\n | bash`（`OG-DOCKER-003`），并识别 `USER 0:app` / `USER root:app` 混合 UID 特权用户（`OG-DOCKER-002`）。
 - **ML 模型 Pickle 绕过 Gadget 扩容与 AIBOM HuggingFace 关键字参数发现（Round #38）**：
   - 扩展 `MLModelScanner` 危险指令表覆盖 `builtins.open`、`pickle.loads`/`_pickle.loads`、`dill.loads`、`cloudpickle.loads` 与 `torch.hub.load` 等反序列化绕过原语；
   - 增强 `aibom.discover_ai_assets()` 支持 `from_pretrained(pretrained_model_name_or_path=...)` 与 `load_dataset(path=...)` 关键字传参提取，并将 `load_dataset(..., revision="main")` 准确标记为未锁定版本（`pinned=False`）。

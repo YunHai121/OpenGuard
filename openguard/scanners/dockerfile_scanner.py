@@ -75,6 +75,28 @@ class DockerfileScanner:
 
     def scan_content(self, content: str, rel: str) -> List[CodeSecurityFinding]:
         lines = content.splitlines()
+        logical_lines: List[tuple[int, str]] = []
+        buf = ""
+        buf_start = 1
+        for idx, raw in enumerate(lines, start=1):
+            stripped = raw.strip()
+            if not buf:
+                if not stripped or stripped.startswith("#"):
+                    continue
+                buf_start = idx
+                buf = raw
+            else:
+                if stripped.startswith("#"):
+                    continue
+                buf = f"{buf} {stripped}"
+            if buf.rstrip().endswith("\\"):
+                buf = buf.rstrip()[:-1].rstrip()
+                continue
+            logical_lines.append((buf_start, buf))
+            buf = ""
+        if buf:
+            logical_lines.append((buf_start, buf))
+
         findings: List[CodeSecurityFinding] = []
         last_user: Optional[str] = None
         last_user_line: int = 1
@@ -83,7 +105,7 @@ class DockerfileScanner:
         stage_users: dict[str, Optional[str]] = {}
         current_stage_alias: Optional[str] = None
 
-        for idx, raw in enumerate(lines, start=1):
+        for idx, raw in logical_lines:
             stripped = raw.strip()
             if not stripped or stripped.startswith("#") or "openguard: ignore" in stripped.lower():
                 continue
@@ -197,7 +219,7 @@ class DockerfileScanner:
                 )
 
         # 6. Final stage running as root
-        if has_from and (last_user is None or last_user in ("root", "0", "0:0", "root:root")):
+        if has_from and (last_user is None or last_user.split(":", 1)[0] in ("root", "0")):
             target_line = last_user_line if last_user else last_stage_from_line
             findings.append(
                 CodeSecurityFinding(

@@ -701,3 +701,19 @@
 - 新增 `tests/test_v46_ml_gadgets_and_aibom_kwargs.py`（2 项回归测试），全量单测增至 **162 / 162 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #39 — 2026-11-29 04:35–04:41
+
+### 核心修复与优化
+1. **GitLab CI `image` 对象语法镜像标签审计（`openguard/scanners/ci_workflow_scanner.py`）**：
+   - 增强 `_scan_gitlab_ci()`，识别 `image:\n  name: python:latest` 等对象缩进块形式的基础镜像声明，消除 `OG-CI-006` 在自定义 `entrypoint` 流水线中的盲区。
+2. **Dockerfile 多行续行指令与混合 UID 特权用户检测（`openguard/scanners/dockerfile_scanner.py`）**：
+   - 在保留首行号的前提下拼接反斜杠（`\`）多行续行指令，精确捕获跨行 `RUN curl ... \\\n | bash` 载荷（`OG-DOCKER-003`）；
+   - 将 `OG-DOCKER-002` 特权用户判定从固定字符串升级为 `last_user.split(":", 1)[0] in ("root", "0")`，覆盖 `USER 0:app` 等混合写法。
+
+### 验证结果
+- 新增 `tests/test_v47_gitlab_image_dict_and_dockerfile_multiline.py`（2 项回归测试），全量单测增至 **164 / 164 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
