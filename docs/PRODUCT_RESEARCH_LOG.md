@@ -717,3 +717,19 @@
 - 新增 `tests/test_v47_gitlab_image_dict_and_dockerfile_multiline.py`（2 项回归测试），全量单测增至 **164 / 164 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #40 — 2026-11-29 05:35–05:42
+
+### 核心修复与优化
+1. **密钥扫描默认目录剪枝加固（`openguard/scanners/secret_scanner.py`）**：
+   - 在 `SecretScanner.scan_directory()` 中显式跳过 `DEFAULT_EXCLUDE_DIRS`（`.git`、`node_modules`、`.venv` 等），避免调用方传入自定义空 `exclude_patterns` 时误扫仓库元数据与第三方依赖缓存。
+2. **npm 生命周期联动窃密脚本覆盖扩展（`openguard/scanners/install_script_scanner.py`）**：
+   - 扩展 `NODE_LOCAL_SCRIPT_RE` 支持捕获 `./scripts/steal.sh` 等直接相对路径可执行脚本；
+   - 扩展 `EXFIL_SINK_RE` 覆盖 Python `requests.post/get/put` 与 `httpx.post/get/put` 外传 Sink，确保联动 `.py` 窃密脚本触发 `OG-SUP-NPM-005`。
+
+### 验证结果
+- 新增 `tests/test_v48_secret_default_dirs_and_exfil_scripts.py`（2 项回归测试），全量单测增至 **166 / 166 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。

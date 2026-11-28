@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from openguard.config import AuditConfig, is_path_excluded
+from openguard.config import AuditConfig, DEFAULT_EXCLUDE_DIRS, is_path_excluded
 from openguard.models import FindingCategory, SecretFinding, Severity
 from openguard.scanners.secret_rules import SecretRule, build_builtin_secret_rules
 from openguard.utils.ast_analyzer import (
@@ -131,6 +131,8 @@ class SecretScanner:
             rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
             kept_dirs = []
             for d in sorted(dirnames):
+                if d in DEFAULT_EXCLUDE_DIRS:
+                    continue
                 cand_rel = f"{rel_dir}/{d}/" if rel_dir != "." else f"{d}/"
                 if not is_path_excluded(cand_rel, self.config.exclude_patterns):
                     kept_dirs.append(d)

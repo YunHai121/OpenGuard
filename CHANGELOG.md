@@ -4,6 +4,11 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 
 ## [Unreleased]
 
+### Fixed & Hardened
+- **密钥扫描默认目录剪枝与 npm 联动窃密钩子覆盖扩展（Round #40）**：
+  - 修复 `SecretScanner.scan_directory()` 在传入空 `exclude_patterns` 时未跳过 `DEFAULT_EXCLUDE_DIRS`（如 `.git`、`node_modules`）的问题；
+  - 扩展 `InstallScriptScanner` 识别 `package.json` 生命周期钩子直接调用的 `./scripts/*.sh`/`.py` 脚本及 Python `requests.*`/`httpx.*` 凭据外传 Sink（`OG-SUP-NPM-005`）。
+
 ### Improved
 - **GitLab CI `image.name` 对象语法与 Dockerfile 多行续行指令检测（Round #39）**：
   - 扩展 `CIWorkflowScanner._scan_gitlab_ci()` 支持 GitLab CI `image:\n  name: <ref>` 对象语法的 `:latest`/未锁标签检测（`OG-CI-006`）；

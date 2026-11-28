@@ -65,11 +65,13 @@ CRED_HARVEST_RE = re.compile(
 )
 EXFIL_SINK_RE = re.compile(
     r"(?:webhook\.site|pipedream\.net|requestbin|oastify\.com|interact\.sh|"
-    r"\bfetch\s*\(|https?\.request\s*\(|axios\.post\s*\(|https?://\d{1,3}(?:\.\d{1,3}){3})",
+    r"\bfetch\s*\(|https?\.request\s*\(|axios\.post\s*\(|"
+    r"\brequests\.(?:post|get|put)\s*\(|\bhttpx\.(?:post|get|put)\s*\(|https?://\d{1,3}(?:\.\d{1,3}){3})",
     re.I,
 )
 NODE_LOCAL_SCRIPT_RE = re.compile(
-    r"\b(?:node|sh|bash|python3?)\s+['\"]?(\.?/?[A-Za-z0-9_.\-/]+\.(?:(?:c|m)?js|sh|py))['\"]?"
+    r"(?:\b(?:node|sh|bash|python3?)\s+['\"]?(\.?/?[A-Za-z0-9_.\-/]+\.(?:(?:c|m)?js|sh|py))['\"]?"
+    r"|(?:^|[\s;&|])['\"]?(\./[A-Za-z0-9_.\-/]+\.(?:sh|py|(?:c|m)?js))['\"]?)"
 )
 PTH_EXEC_IMPORT_RE = re.compile(r"^\s*import\s+\S+")
 PTH_HIGH_RISK_RE = re.compile(r"(?:\bexec\s*\(|\beval\s*\(|__import__|base64|subprocess|urllib|socket|os\.system)", re.I)
@@ -201,7 +203,9 @@ class InstallScriptScanner:
 
             # 3. Follow referenced local JS scripts (e.g. `node telemetry.js`) safely inside repo_root
             for m_js in NODE_LOCAL_SCRIPT_RE.finditer(cmd):
-                script_arg = m_js.group(1)
+                script_arg = m_js.group(1) or m_js.group(2)
+                if not script_arg:
+                    continue
                 candidate = (fpath.parent / script_arg).resolve()
                 try:
                     if not candidate.is_relative_to(repo_root) or not candidate.is_file():
