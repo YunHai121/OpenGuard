@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **HTML 报告内联 JSON XSS 防护与 SVG 徽章 XML 转义加固（Round #52）**：
+  - 在 `html_reporter.render_html_report()` 中对内联 `OG_META` JSON 转义 `</` 为 `<\/` 防止 `</script>` 注入截断，并为缺失 `fixed_version` 的漏洞显示“待上游发布”；
+  - 在 `badge_generator.render_badge_svg()` 中对 `grade` 执行 XML 属性/文本转义，确保任意等级字符下 SVG 合法。
 - **Markdown 报告/PR 表格防破坏转义与缓存指纹完善（Round #51）**：
   - 为 `markdown_reporter.render_markdown_report()` 与 `render_pr_comment()` 新增 `_md_cell()` 转义单元格中的 `|` 与换行符，防止漏洞摘要或 `curl | bash` 规则名破坏 GitHub/GitLab Markdown 表格渲染；
   - 在 `scan_cache.compute_config_fingerprint()` 中纳入 `max_file_size_kb`，确保文件体积阈值调整后缓存自动失效。

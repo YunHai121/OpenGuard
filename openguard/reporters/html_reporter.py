@@ -105,7 +105,7 @@ def render_html_report(report: AuditReport) -> str:
             f'<div class="finding-head">{sev_badge(str(v.severity))}'
             f'<span class="kind-pill">{esc(reach_pill)}</span>'
             f'<strong>{esc(v.id)} · {esc(v.component_name)}@{esc(v.component_version)}</strong>'
-            f'<code class="loc">{esc(v.ecosystem)} · 安全版本 {esc(v.fixed_version)}</code></div>'
+            f'<code class="loc">{esc(v.ecosystem)} · 安全版本 {esc(v.fixed_version or "待上游发布")}</code></div>'
             f'<div style="font-size:13px;">{esc(v.summary)}<span class="muted-xs">{esc(locs)}</span></div>'
             f'<div class="fix-tip">建议：{esc(v.remediation)}</div>'
             f'</div>'
@@ -179,7 +179,7 @@ def render_html_report(report: AuditReport) -> str:
         for r in s.roadmap
     ) or "<div class='empty-ok'>无紧急整改项。</div>"
 
-    meta_json = json.dumps({"scan_id": report.scan_id, "score": s.total_score}, ensure_ascii=False)
+    meta_json = json.dumps({"scan_id": report.scan_id, "score": s.total_score}, ensure_ascii=False).replace("</", "<\\/")
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">

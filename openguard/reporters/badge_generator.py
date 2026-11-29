@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import html
+
 from openguard.models import AuditReport
 
 
 def render_badge_svg(report: AuditReport) -> str:
     """Render a crisp, standalone flat SVG badge reflecting OpenGuard grade and score."""
-    grade = report.summary.grade
+    grade = html.escape(str(report.summary.grade or ""), quote=True)
     score = report.summary.total_score
 
     if score >= 90:

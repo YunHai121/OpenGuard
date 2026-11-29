@@ -895,3 +895,19 @@
 - 新增 `tests/test_v59_markdown_table_escape_and_cache_fp.py`（2 项回归测试），全量单测增至 **185 / 185 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #52 — 2026-11-29 17:52–17:59
+
+### 核心修复与优化
+1. **HTML 报告内联脚本转义与空修复版本兜底（`openguard/reporters/html_reporter.py`）**：
+   - 将 `OG_META` JSON 中的 `</` 转义为 `<\\/`，防止特殊 `scan_id` 破坏 `<script>` 标签；
+   - 为空 `fixed_version` 补充“待上游发布”占位提示。
+2. **SVG 徽章 XML 安全转义（`openguard/reporters/badge_generator.py`）**：
+   - 使用 `html.escape(..., quote=True)` 转义 `grade`，确保生成的 SVG 始终可通过严格 XML 解析。
+
+### 验证结果
+- 新增 `tests/test_v60_html_script_escape_and_badge_xml.py`（2 项回归测试），全量单测增至 **187 / 187 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
