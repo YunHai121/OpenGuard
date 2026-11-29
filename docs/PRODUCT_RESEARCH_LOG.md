@@ -866,3 +866,17 @@
 - 新增 `tests/test_v57_secret_remediator_future_import_and_traversal.py`（1 项回归测试），全量单测增至 **182 / 182 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #50 — 2026-11-29 16:59–17:05
+
+### 核心修复与优化
+1. **Web `/api/triage/ignore` 点文件前导字符截断与多语言注释语法修复（`openguard/web/app.py`）**：
+   - 将 `req.file_path.replace("\\", "/").lstrip("./")` 替换为 `fpath.relative_to(root).as_posix()`，避免 `.github/workflows/...`、`.env` 被错误截断为 `github/workflows/...`、`env`；
+   - 扩展内联忽略注释适配 `.mjs`/`.cjs`/`.mts`/`.cts`/C/C++/C#/Kotlin/Swift/Scala/PHP（`//`）与 HTML/XML/Markdown（`<!-- -->`）。
+
+### 验证结果
+- 新增 `tests/test_v58_triage_ignore_dotfiles_and_exts.py`（1 项回归测试），全量单测增至 **183 / 183 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。

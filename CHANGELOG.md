@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **Web 误报忽略接口点文件截断与多语言注释语法修复（Round #50）**：
+  - 修复 `web/app.py` `/api/triage/ignore` (`mode="ignorefile"`) 使用 `.lstrip("./")` 误剥离 `.env`、`.github/workflows/...` 等隐藏文件前导 `.` 的缺陷，改为 `fpath.relative_to(root).as_posix()`；
+  - 扩展 `mode="inline"` 注释语法支持 `.mjs`/`.cjs`/`.mts`/`.cts`、C/C++、C#、Kotlin、Swift、Scala、PHP (`//`) 及 HTML/XML/Markdown (`<!-- -->`)。
 - **密钥自动修复 `import os` 语法破坏与路径穿越防护（Round #49）**：
   - 修复 `SecretRemediator.remediate()` 在含多行模块 Docstring 或 `from __future__ import annotations` 的 Python 文件中错误插入 `import os` 导致 `SyntaxError` 的缺陷，改为基于 AST 精确定位于 Docstring 与 `__future__` 导入之后；
   - 为 `SecretRemediator.remediate()` 增加 `resolve().is_relative_to(root)` 路径穿越校验。

@@ -285,7 +285,7 @@ def create_app(db_path: Optional[Path] = None) -> FastAPI:
         if mode == "ignorefile":
             ig_file = root / ".openguardignore"
             existing = ig_file.read_text(encoding="utf-8", errors="replace") if ig_file.is_file() else ""
-            norm_rel = req.file_path.replace("\\", "/").lstrip("./")
+            norm_rel = fpath.relative_to(root).as_posix()
             if norm_rel not in existing.splitlines():
                 sep = "\n" if existing and not existing.endswith("\n") else ""
                 ig_file.write_text(existing + sep + norm_rel + "\n", encoding="utf-8")
@@ -299,7 +299,17 @@ def create_app(db_path: Optional[Path] = None) -> FastAPI:
         cur_line = lines[idx]
         if "openguard: ignore" not in cur_line.lower():
             ext = fpath.suffix.lower()
-            marker = "// openguard: ignore" if ext in (".js", ".ts", ".jsx", ".tsx", ".go", ".java", ".rs") else "# openguard: ignore"
+            c_style_exts = (
+                ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx",
+                ".go", ".java", ".rs", ".c", ".cc", ".cpp", ".h", ".hpp",
+                ".cs", ".kt", ".kts", ".swift", ".scala", ".php",
+            )
+            if ext in c_style_exts:
+                marker = "// openguard: ignore"
+            elif ext in (".html", ".htm", ".xml", ".md", ".svg"):
+                marker = "<!-- openguard: ignore -->"
+            else:
+                marker = "# openguard: ignore"
             ending = "\n" if cur_line.endswith("\n") else ""
             body = cur_line.rstrip("\r\n")
             lines[idx] = f"{body}  {marker}{ending}"
