@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **CI/CD 流水线管道执行检测增强与越界路径容错（Round #58）**：
+  - 增强 `ci_workflow_scanner.PIPE_TO_SHELL_RE` 正则覆盖，补充检出 GitHub Actions / GitLab CI 中 `| sudo bash`、`| env ash`、`| /bin/sh` 等特权/绝对路径/Alpine Shell 管道执行绕过；
+  - 为 `.github/workflows` 遍历增加 `OSError` 容错，并为 `os.walk()` 符号链接越界 `relative_to()` 增加 `ValueError` 防护。
 - **DX 仓库探测与 GitLab CI / 权限异常容错加固（Round #57）**：
   - 在 `dx.detect_repo_stack()` 中补充 `.gitlab-ci.yml` -> `"GitLab CI"` 生态识别与 `.pre-commit-config.yml` 识别，并为目录遍历增加 `OSError`/`PermissionError` 容错；
   - 在 `dx.run_doctor()` 中补充 `.gitlab/CODEOWNERS` 与 `docs/CODEOWNERS` 治理文件识别。

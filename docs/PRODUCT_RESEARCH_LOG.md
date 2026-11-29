@@ -982,3 +982,17 @@
 - 新增 `tests/test_v65_dx_gitlab_and_edge_cases.py`（3 项回归测试），全量单测增至 **197 / 197 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #58 — 2026-11-29 21:22–21:27
+
+### 核心修复与优化
+1. **CI/CD 流水线管道执行检测增强与越界路径容错（`openguard/scanners/ci_workflow_scanner.py`）**：
+   - 增强 `PIPE_TO_SHELL_RE` 正则覆盖，补充检出 GitHub Actions / GitLab CI 中 `| sudo bash`、`| env ash`、`| /bin/sh` 等特权/绝对路径/Alpine Shell 管道执行绕过；
+   - 为 `.github/workflows` 遍历增加 `OSError` 容错，并为 `os.walk()` 符号链接越界 `relative_to()` 增加 `ValueError` 防护。
+
+### 验证结果
+- 新增 `tests/test_v66_ci_pipe_to_shell_and_symlink.py`（2 项回归测试），全量单测增至 **199 / 199 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

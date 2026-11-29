@@ -24,7 +24,10 @@ SCRIPT_INJECTION_RE = re.compile(
     r"\$\{\{\s*github\.(?:event\.(?:issue|pull_request|comment|discussion|review|head_commit|commits|pages)\."
     r"(?:title|body|name|message|email|label\.name|page_name)|head_ref)\s*\}\}"
 )
-PIPE_TO_SHELL_RE = re.compile(r"(?:curl|wget)\s+[^|\n]*\|\s*(?:sh|bash|zsh|pwsh|powershell)\b", re.I)
+PIPE_TO_SHELL_RE = re.compile(
+    r"(?:curl|wget)\s+[^|\n]*\|\s*(?:(?:sudo|env)\s+)?(?:/[\w/.-]*/)?(?:sh|bash|zsh|dash|ash|pwsh|powershell)\b",
+    re.I,
+)
 PERMISSIONS_TOP_RE = re.compile(r"^permissions\s*:", re.M)
 PERMISSIONS_WRITE_ALL_RE = re.compile(r"^\s*permissions\s*:\s*write-all\b", re.I)
 PRT_TRIGGER_RE = re.compile(r"\bpull_request_target\b")
@@ -60,7 +63,11 @@ class CIWorkflowScanner:
         # 1. .github/workflows/*.yml / *.yaml
         wf_dir = root / ".github" / "workflows"
         if wf_dir.is_dir():
-            for fpath in sorted(wf_dir.iterdir()):
+            try:
+                wf_files = sorted(wf_dir.iterdir())
+            except OSError:
+                wf_files = []
+            for fpath in wf_files:
                 if fpath.is_file() and fpath.suffix.lower() in (".yml", ".yaml"):
                     rel = fpath.relative_to(root).as_posix()
                     if not is_path_excluded(rel, excludes):
@@ -68,7 +75,11 @@ class CIWorkflowScanner:
 
         # 2. .gitlab-ci.yml (root or nested)
         for dirpath, dirnames, filenames in os.walk(root):
-            rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            try:
+                rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            except ValueError:
+                dirnames[:] = []
+                continue
             dirnames[:] = [
                 d
                 for d in sorted(dirnames)
