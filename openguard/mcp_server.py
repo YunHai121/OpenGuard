@@ -204,7 +204,10 @@ def _handle_tool_call(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
             )
 
         risk_level = "SAFE"
-        if any(str(f.severity) in ("CRITICAL", "HIGH") for f in findings):
+        if any(
+            (f.severity.value if hasattr(f.severity, "value") else str(f.severity)).upper() in ("CRITICAL", "HIGH")
+            for f in findings
+        ):
             risk_level = "BLOCK"
         elif findings or slopsquat_warning:
             risk_level = "WARN"
@@ -265,14 +268,27 @@ def _handle_tool_call(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     raise ValueError(f"Unknown OpenGuard MCP tool: {name}")
 
 
-def handle_jsonrpc_request(request: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def handle_jsonrpc_request(request: Any) -> Optional[Dict[str, Any]]:
     """Process a single MCP JSON-RPC 2.0 message and return response dict (or None for notifications)."""
+    if not isinstance(request, dict):
+        return {
+            "jsonrpc": "2.0",
+            "id": None,
+            "error": {"code": -32600, "message": "Invalid Request: expected JSON object"},
+        }
     req_id = request.get("id")
-    method = request.get("method", "")
+    method = request.get("method")
     params = request.get("params") or {}
 
-    # JSON-RPC notifications have no id
-    if method.startswith("notifications/"):
+    if not isinstance(method, str) or not method:
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "error": {"code": -32600, "message": "Invalid Request: missing method"},
+        }
+
+    # JSON-RPC 2.0 notifications have no id
+    if method.startswith("notifications/") or "id" not in request:
         return None
 
     try:
@@ -287,8 +303,22 @@ def handle_jsonrpc_request(request: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         elif method == "tools/list":
             result = {"tools": MCP_TOOLS}
         elif method == "tools/call":
+            if not isinstance(params, dict):
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {"code": -32602, "message": "Invalid params: expected object"},
+                }
             tool_name = str(params.get("name", ""))
-            tool_args = params.get("arguments") or {}
+            tool_args = params.get("arguments")
+            if tool_args is None:
+                tool_args = {}
+            elif not isinstance(tool_args, dict):
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {"code": -32602, "message": "Invalid params: arguments must be an object"},
+                }
             payload = _handle_tool_call(tool_name, tool_args)
             result = {
                 "content": [

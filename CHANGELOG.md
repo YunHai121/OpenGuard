@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **MCP Server JSON-RPC 2.0 协议健壮性与边界校验加固（Round #56）**：
+  - 修复 `mcp_server.handle_jsonrpc_request()` 收到非对象 JSON（如 `[]`、`null`）时触发 `AttributeError` 崩溃的缺陷，返回标准 `-32600 Invalid Request`；
+  - 完善无 `id` 通知（如 `initialized`）静默放行及 `tools/call` 非对象 `arguments` 参数返回 `-32602 Invalid params`。
 - **PDF 报告 XML 控制字符清洗与跨平台 TTC 字体索引修复（Round #55）**：
   - 在 `pdf_reporter.render_pdf_bytes()` 中过滤 `\x00`、ANSI `\x1b` 等 XML 1.0 非法控制字符，防止 ReportLab `Paragraph` 解析崩溃；
   - 在 `_ensure_cjk_font()` 加载 `.ttc` 字体集时显式传入 `subfontIndex=0`，提升 Linux/macOS/Windows 跨平台渲染稳定性。

@@ -954,3 +954,17 @@
 - 新增 `tests/test_v63_pdf_reporter_control_chars.py`（1 项回归测试），全量单测增至 **192 / 192 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #56 — 2026-11-29 19:52–19:59
+
+### 核心修复与优化
+1. **MCP Server JSON-RPC 2.0 协议边界校验加固（`openguard/mcp_server.py`）**：
+   - `handle_jsonrpc_request()` 新增非 `dict` 请求返回 `-32600`、缺失 `method` 返回 `-32600`、无 `id` 通知静默返回 `None` 及 `tools/call` 非对象 `arguments` 返回 `-32602`；
+   - `check_package_safety` 统一安全解包 `Severity` 枚举值，确保 `BLOCK` 判定在各 Python 版本下稳定触发。
+
+### 验证结果
+- 新增 `tests/test_v64_mcp_jsonrpc_edge_cases.py`（2 项回归测试），全量单测增至 **194 / 194 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
