@@ -5,6 +5,8 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **JS/TS 多行 ES Module `import` 可达性分析漏报修复（Round #41）**：
+  - 修复 `ReachabilityAnalyzer._extract_js_imports_and_calls()` 逐行匹配导致多行 `import {\n ...\n} from 'pkg'` 漏检并误将高危 CVE（如 `CVE-2025-55182`）降级为 `unreachable` 的漏报缺陷；同步支持 `import type`、`import * as` 与动态 `import()` 语法。
 - **密钥扫描默认目录剪枝与 npm 联动窃密钩子覆盖扩展（Round #40）**：
   - 修复 `SecretScanner.scan_directory()` 在传入空 `exclude_patterns` 时未跳过 `DEFAULT_EXCLUDE_DIRS`（如 `.git`、`node_modules`）的问题；
   - 扩展 `InstallScriptScanner` 识别 `package.json` 生命周期钩子直接调用的 `./scripts/*.sh`/`.py` 脚本及 Python `requests.*`/`httpx.*` 凭据外传 Sink（`OG-SUP-NPM-005`）。

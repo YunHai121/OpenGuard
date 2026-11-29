@@ -61,7 +61,8 @@ VULNERABLE_CVE_SYMBOLS: Dict[str, Set[str]] = {
 }
 
 JS_IMPORT_RE = re.compile(
-    r"""(?:import\s+[^;]*?\s+from\s+|import\s+|require\s*\(\s*)["']([^"'\s]+)["']"""
+    r"""(?:import\s+(?:type\s+)?(?:\{[^}]*\}|\*\s+as\s+[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*(?:\s*,\s*\{[^}]*\})?)\s+from\s+|"""
+    r"""import\s*\(\s*|import\s+|require\s*\(\s*)["']([^"'\s]+)["']"""
 )
 JS_CALL_RE = re.compile(r"\b([A-Za-z_$][A-Za-z0-9_$.]*)\s*\(")
 GO_SINGLE_IMPORT_RE = re.compile(r'^\s*import\s+(?:[A-Za-z_][A-Za-z0-9_]*\s+)?"([^"]+)"')
@@ -231,18 +232,20 @@ class ReachabilityAnalyzer:
         import_bucket: Dict[str, List[str]],
         call_bucket: Dict[str, List[str]],
     ) -> None:
+        for m in JS_IMPORT_RE.finditer(content):
+            spec = m.group(1)
+            if spec.startswith((".", "/", "node:")):
+                continue
+            if spec.startswith("@") and "/" in spec:
+                pkg = "/".join(spec.split("/")[:2]).lower()
+            else:
+                pkg = spec.split("/", 1)[0].lower()
+            ln = content[: m.start()].count("\n") + 1
+            loc = f"{rel}:{ln}"
+            if loc not in import_bucket[pkg]:
+                import_bucket[pkg].append(loc)
+
         for idx, line in enumerate(content.splitlines(), start=1):
-            for m in JS_IMPORT_RE.finditer(line):
-                spec = m.group(1)
-                if spec.startswith((".", "/", "node:")):
-                    continue
-                if spec.startswith("@") and "/" in spec:
-                    pkg = "/".join(spec.split("/")[:2]).lower()
-                else:
-                    pkg = spec.split("/", 1)[0].lower()
-                loc = f"{rel}:{idx}"
-                if loc not in import_bucket[pkg]:
-                    import_bucket[pkg].append(loc)
             for cm in JS_CALL_RE.finditer(line):
                 sym = cm.group(1).lower()
                 loc = f"{rel}:{idx}"

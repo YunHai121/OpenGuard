@@ -733,3 +733,17 @@
 - 新增 `tests/test_v48_secret_default_dirs_and_exfil_scripts.py`（2 项回归测试），全量单测增至 **166 / 166 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #41 — 2026-11-29 12:11–12:17
+
+### 核心修复与优化
+1. **JS/TS 多行 ES Module `import` 可达性漏报修复（`openguard/scanners/reachability_analyzer.py`）**：
+   - 修复 `_extract_js_imports_and_calls()` 逐行匹配 `JS_IMPORT_RE` 导致 React/Next.js/TypeScript 项目中多行解构导入（`import {\n  createFromFetch,\n  decodeReply\n} from 'react-server-dom-webpack/client'`）被完全漏检、从而在 VEX 研判中被误标记为 `unreachable`（`not_affected`）的漏报缺陷；
+   - 同步增强 `JS_IMPORT_RE` 支持 `import type`、`import * as ns` 与动态 `import('...')` 并精确映射跨行起始行号。
+
+### 验证结果
+- 新增 `tests/test_v49_multiline_js_reachability.py`（1 项回归测试），全量单测增至 **167 / 167 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
