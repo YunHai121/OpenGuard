@@ -23,6 +23,7 @@ def compute_config_fingerprint(config: AuditConfig) -> str:
         "tool_version": __version__,
         "min_confidence": config.min_confidence,
         "entropy_threshold": config.entropy_threshold,
+        "max_file_size_kb": config.max_file_size_kb,
         "custom_rules": config.custom_rules,
         "custom_sast_rules": config.custom_sast_rules,
     }

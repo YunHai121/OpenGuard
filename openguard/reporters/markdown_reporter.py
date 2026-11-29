@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
-from typing import List
+import re
+from typing import Any, List
 
 from openguard.models import AuditReport
+
+
+def _md_cell(val: Any) -> str:
+    """Escape pipes and collapse newlines so Markdown table rows never break."""
+    return re.sub(r"\s+", " ", str(val if val is not None else "")).strip().replace("|", "\\|")
 
 
 def render_markdown_report(report: AuditReport) -> str:
@@ -28,7 +34,7 @@ def render_markdown_report(report: AuditReport) -> str:
 
     for d in s.dimensions:
         lines.append(
-            f"| {d.name} | **{d.score:.1f}** | {int(d.weight * 100)}% | {d.weighted_score:.1f} | {d.issue_count} | {d.summary} |"
+            f"| {_md_cell(d.name)} | **{d.score:.1f}** | {int(d.weight * 100)}% | {d.weighted_score:.1f} | {d.issue_count} | {_md_cell(d.summary)} |"
         )
 
     lines.extend([
@@ -52,10 +58,10 @@ def render_markdown_report(report: AuditReport) -> str:
             "| :--- | :---: | :--- | :--- | :--- | :--- | :--- |",
         ])
         for f in all_secrets[:50]:
-            hist = f"`{f.commit_hash}` ({f.commit_date})" if f.is_historical_only else "工作区当前文件"
+            hist = f"`{_md_cell(f.commit_hash)}` ({_md_cell(f.commit_date)})" if f.is_historical_only else "工作区当前文件"
             lines.append(
-                f"| {'历史残留' if f.is_historical_only else '工作区'} | **{f.severity}** | {f.rule_name} | "
-                f"`{f.file_path}:{f.line_number}` | `{f.matched_masked}` | {f.confidence:.2f} (`{f.ast_context}`) | {hist} |"
+                f"| {'历史残留' if f.is_historical_only else '工作区'} | **{f.severity}** | {_md_cell(f.rule_name)} | "
+                f"`{_md_cell(f.file_path)}:{f.line_number}` | `{_md_cell(f.matched_masked)}` | {f.confidence:.2f} (`{_md_cell(f.ast_context)}`) | {hist} |"
             )
         lines.append("")
 
@@ -83,8 +89,8 @@ def render_markdown_report(report: AuditReport) -> str:
         ])
         for v in report.vulnerabilities:
             lines.append(
-                f"| `{v.id}` | `{v.component_name}` ({v.ecosystem}) | `{v.component_version}` | "
-                f"**{v.severity}** ({v.cvss_score}) | `{v.fixed_version}` | {v.summary} |"
+                f"| `{_md_cell(v.id)}` | `{_md_cell(v.component_name)}` ({_md_cell(v.ecosystem)}) | `{_md_cell(v.component_version)}` | "
+                f"**{v.severity}** ({v.cvss_score}) | `{_md_cell(v.fixed_version)}` | {_md_cell(v.summary)} |"
             )
         lines.append("")
 
@@ -97,7 +103,7 @@ def render_markdown_report(report: AuditReport) -> str:
         ])
         for cs in report.code_security_findings:
             lines.append(
-                f"| `{cs.rule_id}` ({cs.cwe_id}) | **{cs.severity}** | `{cs.file_path}:{cs.line_number}` | {cs.description} |"
+                f"| `{_md_cell(cs.rule_id)}` ({_md_cell(cs.cwe_id)}) | **{cs.severity}** | `{_md_cell(cs.file_path)}:{cs.line_number}` | {_md_cell(cs.description)} |"
             )
         lines.append("")
 
@@ -177,18 +183,18 @@ def render_pr_comment(report: AuditReport) -> str:
     actionable: List[str] = []
     for sec in [*report.secrets, *report.git_history_secrets][:8]:
         actionable.append(
-            f"| `{sec.severity}` | Secret (`{sec.rule_id}`) | `{sec.file_path}:{sec.line_number}` | {sec.rule_name} (`{sec.matched_masked}`) |"
+            f"| `{sec.severity}` | Secret (`{_md_cell(sec.rule_id)}`) | `{_md_cell(sec.file_path)}:{sec.line_number}` | {_md_cell(sec.rule_name)} (`{_md_cell(sec.matched_masked)}`) |"
         )
     for v in [x for x in report.vulnerabilities if x.reachable is not False][:8]:
         reach = v.reachability_level
         kev_tag = " · **CISA KEV**" if v.in_cisa_kev else ""
         epss_tag = f" · EPSS {v.epss_score * 100:.0f}%" if v.epss_score is not None else ""
         actionable.append(
-            f"| `{v.severity}` | {v.priority_tier} Supply Chain (`{v.id}`) | `{v.source_file or v.component_name}` | `{v.component_name}@{v.component_version}` ({reach}{kev_tag}{epss_tag}) -> upgrade `{v.fixed_version}` |"
+            f"| `{v.severity}` | {_md_cell(v.priority_tier)} Supply Chain (`{_md_cell(v.id)}`) | `{_md_cell(v.source_file or v.component_name)}` | `{_md_cell(v.component_name)}@{_md_cell(v.component_version)}` ({reach}{kev_tag}{epss_tag}) -> upgrade `{_md_cell(v.fixed_version)}` |"
         )
     for cs in report.code_security_findings[:8]:
         actionable.append(
-            f"| `{cs.severity}` | Code/CI/Docker (`{cs.rule_id}`) | `{cs.file_path}:{cs.line_number}` | {cs.rule_name} ({cs.cwe_id}) |"
+            f"| `{cs.severity}` | Code/CI/Docker (`{_md_cell(cs.rule_id)}`) | `{_md_cell(cs.file_path)}:{cs.line_number}` | {_md_cell(cs.rule_name)} ({_md_cell(cs.cwe_id)}) |"
         )
     for lc in report.license_conflicts[:5]:
         actionable.append(

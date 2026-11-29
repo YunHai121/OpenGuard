@@ -880,3 +880,18 @@
 - 新增 `tests/test_v58_triage_ignore_dotfiles_and_exts.py`（1 项回归测试），全量单测增至 **183 / 183 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #51 — 2026-11-29 17:22–17:29
+
+### 核心修复与优化
+1. **Markdown 表格单元格防破坏转义（`openguard/reporters/markdown_reporter.py`）**：
+   - 新增 `_md_cell()` 统一转义 `|` 为 `\\|` 并折叠换行符，确保含 `curl | bash` 或多行 OSV 摘要的报告/PR 评论在 GitHub 与 GitLab 上渲染完整。
+2. **增量缓存配置指纹完善（`openguard/utils/scan_cache.py`）**：
+   - 将 `max_file_size_kb` 纳入 `compute_config_fingerprint()` 计算，避免阈值调大后命中旧缓存。
+
+### 验证结果
+- 新增 `tests/test_v59_markdown_table_escape_and_cache_fp.py`（2 项回归测试），全量单测增至 **185 / 185 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。

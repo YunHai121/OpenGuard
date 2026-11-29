@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **Markdown 报告/PR 表格防破坏转义与缓存指纹完善（Round #51）**：
+  - 为 `markdown_reporter.render_markdown_report()` 与 `render_pr_comment()` 新增 `_md_cell()` 转义单元格中的 `|` 与换行符，防止漏洞摘要或 `curl | bash` 规则名破坏 GitHub/GitLab Markdown 表格渲染；
+  - 在 `scan_cache.compute_config_fingerprint()` 中纳入 `max_file_size_kb`，确保文件体积阈值调整后缓存自动失效。
 - **Web 误报忽略接口点文件截断与多语言注释语法修复（Round #50）**：
   - 修复 `web/app.py` `/api/triage/ignore` (`mode="ignorefile"`) 使用 `.lstrip("./")` 误剥离 `.env`、`.github/workflows/...` 等隐藏文件前导 `.` 的缺陷，改为 `fpath.relative_to(root).as_posix()`；
   - 扩展 `mode="inline"` 注释语法支持 `.mjs`/`.cjs`/`.mts`/`.cts`、C/C++、C#、Kotlin、Swift、Scala、PHP (`//`) 及 HTML/XML/Markdown (`<!-- -->`)。
