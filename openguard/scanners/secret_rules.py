@@ -1,4 +1,4 @@
-"""Curated 54 high-signal secret detection rules with deterministic structural & CRC32 validators."""
+"""Curated 57 high-signal secret detection rules with deterministic structural & CRC32 validators."""
 
 from __future__ import annotations
 
@@ -650,6 +650,33 @@ def build_builtin_secret_rules() -> List[SecretRule]:
             category_tag="scm",
             min_entropy=3.5,
             remediation="立即在 Linear Security & Access 页面吊销该 Personal API Key。",
+        ),
+        SecretRule(
+            rule_id="OG-SEC-051",
+            name="GitLab Runner Registration / Auth Token",
+            pattern=re.compile(r"\b(glrt-[A-Za-z0-9_\-]{20,64})\b"),
+            severity=Severity.CRITICAL,
+            category_tag="scm",
+            min_entropy=3.4,
+            remediation="立即在 GitLab CI/CD Runner 设置页注销并轮换该 Runner Token。",
+        ),
+        SecretRule(
+            rule_id="OG-SEC-052",
+            name="Doppler Service / Personal Token",
+            pattern=re.compile(r"\b(dp\.(?:st|pt|ct)\.[A-Za-z0-9_\-]{20,64})\b"),
+            severity=Severity.CRITICAL,
+            category_tag="cloud",
+            min_entropy=3.4,
+            remediation="立即在 Doppler Dashboard 吊销该 Token，禁止硬编码在仓库中。",
+        ),
+        SecretRule(
+            rule_id="OG-SEC-053",
+            name="HashiCorp Vault Service / Batch Token",
+            pattern=re.compile(r"\b(hv[sb]\.[A-Za-z0-9_\-]{24,120})\b"),
+            severity=Severity.CRITICAL,
+            category_tag="cloud",
+            min_entropy=3.4,
+            remediation="立即通过 `vault token revoke` 撤销泄露的 Vault Token 并检查审计日志。",
         ),
         # --- 6. PII & Campus/Enterprise Sensitive Data (4 rules) ---
         SecretRule(

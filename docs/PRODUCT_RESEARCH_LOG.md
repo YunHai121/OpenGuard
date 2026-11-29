@@ -1086,3 +1086,19 @@
 - 新增 `tests/test_v72_ci_zizmor_docker_and_injection.py`（1 项回归测试），全量单测增至 **210 / 210 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #65 — 2026-11-30 01:21–01:29
+
+### 对标产品与可取之处
+- **Gitleaks / TruffleHog**（高信号前缀锚定凭据检测）：除 GitHub / AWS / OpenAI / GitLab PAT 外，现代 CI/CD 与云原生密钥管理平台高频使用强前缀锚定的服务令牌（如 GitLab Runner 认证令牌 `glrt-`、Doppler 配置令牌 `dp.st./dp.pt./dp.ct.` 与 HashiCorp Vault 服务/批处理令牌 `hvs./hvb.`），此类规则结构清晰、配合信息熵阈值可实现极低误报的高危凭据拦截。
+
+### 核心修复与优化
+1. **高信号凭据检测规则扩充（`openguard/scanners/secret_rules.py`）**：
+   - 新增 `OG-SEC-051`（GitLab Runner Registration / Auth Token `glrt-`）、`OG-SEC-052`（Doppler Token `dp.st./dp.pt./dp.ct.`）与 `OG-SEC-053`（HashiCorp Vault Token `hvs./hvb.`），内置规则库扩充至 57 条。
+
+### 验证结果
+- 新增 `tests/test_v73_gitleaks_trufflehog_tokens.py`（1 项回归测试），全量单测增至 **211 / 211 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

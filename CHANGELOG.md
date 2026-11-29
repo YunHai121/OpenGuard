@@ -5,6 +5,8 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Gitleaks / TruffleHog 新增 CI/密钥管理平台高信号凭据规则（Round #65）**：
+  - 在 `secret_rules.py` 新增 `OG-SEC-051`（GitLab Runner Token `glrt-`）、`OG-SEC-052`（Doppler Token `dp.st./dp.pt./dp.ct.`）与 `OG-SEC-053`（HashiCorp Vault Token `hvs./hvb.`），内置规则库扩充至 57 条。
 - **对标 Zizmor / OpenSSF Scorecard 增强 GitHub Actions 表达式注入与 Docker Action 锁定检测（Round #64）**：
   - 扩展 `ci_workflow_scanner.SCRIPT_INJECTION_RE` 覆盖 `pull_request.head.ref/label`、`workflow_run.head_branch/head_commit.message` 及 `workflow_dispatch` `inputs.*` 表达式注入（`OG-CI-004`）；
   - 新增 `uses: docker://...:latest` 与未指定标签容器 Action 的可变镜像告警（`OG-CI-006`）。
