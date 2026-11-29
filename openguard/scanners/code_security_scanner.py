@@ -56,7 +56,11 @@ class CodeSecurityScanner:
 
         target_files: List[Path] = []
         for dirpath, dirnames, filenames in os.walk(root):
-            rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            try:
+                rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            except ValueError:
+                dirnames[:] = []
+                continue
             dirnames[:] = [
                 d for d in sorted(dirnames)
                 if d not in DEFAULT_EXCLUDE_DIRS
@@ -68,7 +72,7 @@ class CodeSecurityScanner:
                 if is_path_excluded(rel, self.config.exclude_patterns):
                     continue
                 if fpath.suffix.lower() in (
-                    ".py", ".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs", ".sh", ".go",
+                    ".py", ".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs", ".mts", ".cts", ".sh", ".go",
                     ".java", ".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".rs",
                 ):
                     target_files.append(fpath)
@@ -88,7 +92,10 @@ class CodeSecurityScanner:
                 raw_bytes = fpath.read_bytes()
             except OSError:
                 return []
-            rel = fpath.resolve().relative_to(root.resolve()).as_posix()
+            try:
+                rel = fpath.resolve().relative_to(root.resolve()).as_posix()
+            except ValueError:
+                rel = fpath.name
             ckey = compute_file_cache_key(raw_bytes, cache.config_fp, f"sast:{rel}")
             cached = cache.get(ckey)
             if cached is not None:
@@ -115,14 +122,20 @@ class CodeSecurityScanner:
             raw = file_path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             return []
-        rel = file_path.resolve().relative_to(root_path.resolve()).as_posix() if root_path else file_path.name
+        if root_path:
+            try:
+                rel = file_path.resolve().relative_to(root_path.resolve()).as_posix()
+            except ValueError:
+                rel = file_path.name
+        else:
+            rel = file_path.name
         return self.scan_content(raw, rel)
 
     def scan_content(self, content: str, file_path: str = "snippet.py") -> List[CodeSecurityFinding]:
         ext = Path(file_path).suffix.lower()
         if ext == ".py":
             return self._scan_python_ast(content, file_path)
-        if ext in (".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs"):
+        if ext in (".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs", ".mts", ".cts"):
             return self._scan_js_patterns(content, file_path)
         if ext == ".sh":
             return self._scan_shell_patterns(content, file_path)

@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **恶意安装脚本管道绕过检测、现代 TS SAST 扩展名及越界路径容错（Round #62）**：
+  - 增强 `install_script_scanner.OG-SUP-NPM-001` 正则覆盖，补充检出 npm 生命周期脚本中 `| sudo bash`、`| /usr/bin/python3`、`dash`/`ash` 等管道执行绕过；
+  - 在 `CodeSecurityScanner.scan_directory()` 补充 `.mts` / `.cts` 现代 TypeScript 扩展名 SAST 扫描支持，并为 `InstallScriptScanner` 与 `CodeSecurityScanner` 补充符号链接越界 `relative_to()` `ValueError` 防护。
 - **AI/MCP 配置与 ML 模型扫描器命令绕过检测及越界路径容错（Round #61）**：
   - 增强 `ai_config_scanner.MCP_DANGEROUS_CMD_RE` 正则覆盖，补充检出 `.mcp.json` 中 `| sudo bash`、`| /usr/bin/python3`、`dash/ash -c` 等投毒命令；
   - 为 `AIConfigSecurityScanner` 与 `MLModelScanner` 的 `os.walk()` 及 `scan_file()` 补充 `relative_to()` 越界 `ValueError` 防护。

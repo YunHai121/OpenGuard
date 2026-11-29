@@ -1038,3 +1038,17 @@
 - 新增 `tests/test_v69_ai_ml_scanner_hardening.py`（2 项回归测试），全量单测增至 **205 / 205 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #62 — 2026-11-29 23:40–23:47
+
+### 核心修复与优化
+1. **恶意安装脚本管道绕过检测、现代 TS SAST 扩展名及越界路径容错（`openguard/scanners/install_script_scanner.py` & `openguard/scanners/code_security_scanner.py`）**：
+   - 增强 `OG-SUP-NPM-001` 正则覆盖，补充检出 npm 生命周期脚本中 `| sudo bash`、`| /usr/bin/python3`、`dash`/`ash` 等管道执行绕过；
+   - 在 `CodeSecurityScanner.scan_directory()` 与 `scan_content()` 同步补充 `.mts` / `.cts` 现代 TypeScript 扩展名 SAST 扫描支持，并为 `InstallScriptScanner` 与 `CodeSecurityScanner` 补充符号链接越界 `relative_to()` `ValueError` 防护。
+
+### 验证结果
+- 新增 `tests/test_v70_install_and_sast_hardening.py`（2 项回归测试），全量单测增至 **207 / 207 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

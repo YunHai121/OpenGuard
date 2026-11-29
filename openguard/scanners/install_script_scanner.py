@@ -28,7 +28,10 @@ NPM_SCRIPT_PATTERNS: List[Tuple[str, Severity, float, re.Pattern[str], str]] = [
         "OG-SUP-NPM-001",
         Severity.CRITICAL,
         9.4,
-        re.compile(r"(?:curl|wget|fetch)\s+[^|]*\|\s*(?:sh|bash|zsh|pwsh|powershell|node|python)", re.I),
+        re.compile(
+            r"(?:curl|wget|fetch)\s+[^|]*\|\s*(?:(?:sudo|env)\s+)?(?:/[\w/.-]*/)?(?:sh|bash|zsh|dash|ash|pwsh|powershell|node|python3?)\b",
+            re.I,
+        ),
         "npm 生命周期脚本下载远程载荷并直接管道输入 Shell 执行，属于典型投毒木马特征。",
     ),
     (
@@ -109,7 +112,11 @@ class InstallScriptScanner:
         findings: List[VulnerabilityFinding] = []
 
         for dirpath, dirnames, filenames in os.walk(root):
-            rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            try:
+                rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            except ValueError:
+                dirnames[:] = []
+                continue
             dirnames[:] = [
                 d for d in sorted(dirnames)
                 if d not in DEFAULT_EXCLUDE_DIRS
