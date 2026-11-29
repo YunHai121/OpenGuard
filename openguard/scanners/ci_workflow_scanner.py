@@ -21,8 +21,11 @@ from openguard.models import CodeSecurityFinding, Severity
 ACTION_USES_RE = re.compile(r"^\s*-?\s*uses\s*:\s*['\"]?([^'\"#\s]+)['\"]?")
 SHA40_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 SCRIPT_INJECTION_RE = re.compile(
-    r"\$\{\{\s*github\.(?:event\.(?:issue|pull_request|comment|discussion|review|head_commit|commits|pages)\."
-    r"(?:title|body|name|message|email|label\.name|page_name)|head_ref)\s*\}\}"
+    r"\$\{\{\s*github\.(?:event\.(?:(?:issue|pull_request|comment|discussion|review|head_commit|commits|pages)\."
+    r"(?:title|body|name|message|email|label\.name|page_name)|"
+    r"pull_request\.head\.(?:ref|label)|"
+    r"workflow_run\.(?:head_branch|head_commit\.message)|"
+    r"inputs\.[A-Za-z0-9_.\-]+)|head_ref)\s*\}\}"
 )
 PIPE_TO_SHELL_RE = re.compile(
     r"(?:curl|wget)\s+[^|\n]*\|\s*(?:(?:sudo|env)\s+)?(?:/[\w/.-]*/)?(?:sh|bash|zsh|dash|ash|pwsh|powershell)\b",
@@ -156,11 +159,29 @@ class CIWorkflowScanner:
                     )
                 )
 
-            # Rule OG-CI-001 & OG-CI-007: Unpinned / Known-Compromised third-party Action
+            # Rule OG-CI-001, OG-CI-006 & OG-CI-007: Unpinned / Known-Compromised Action or Docker uses
             m_uses = ACTION_USES_RE.match(raw)
             if m_uses:
                 action_ref = m_uses.group(1)
-                if not action_ref.startswith("./") and not action_ref.startswith("docker://"):
+                if action_ref.startswith("docker://"):
+                    img_ref = action_ref[len("docker://"):]
+                    if "@sha256:" not in img_ref and (
+                        img_ref.lower().endswith(":latest") or ":" not in img_ref.rsplit("/", 1)[-1]
+                    ):
+                        findings.append(
+                            CodeSecurityFinding(
+                                rule_id="OG-CI-006",
+                                rule_name="Mutable :latest or Untagged Docker Action in GitHub Actions",
+                                cwe_id="CWE-1104",
+                                severity=Severity.MEDIUM,
+                                file_path=rel,
+                                line_number=idx,
+                                snippet=stripped[:180],
+                                description=f"GitHub Actions `uses: {action_ref}` 使用了可变 `:latest` 或未指定标签的容器镜像，存在上游镜像投毒风险。",
+                                remediation="将 `docker://` 镜像锁定到具体版本标签与 `@sha256:` 不可变摘要。",
+                            )
+                        )
+                elif not action_ref.startswith("./"):
                     if "@" in action_ref:
                         action_name, ref = action_ref.rsplit("@", 1)
                         action_key = action_name.lower().strip()

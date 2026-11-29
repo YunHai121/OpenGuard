@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Zizmor / OpenSSF Scorecard 增强 GitHub Actions 表达式注入与 Docker Action 锁定检测（Round #64）**：
+  - 扩展 `ci_workflow_scanner.SCRIPT_INJECTION_RE` 覆盖 `pull_request.head.ref/label`、`workflow_run.head_branch/head_commit.message` 及 `workflow_dispatch` `inputs.*` 表达式注入（`OG-CI-004`）；
+  - 新增 `uses: docker://...:latest` 与未指定标签容器 Action 的可变镜像告警（`OG-CI-006`）。
 - **对标 Checkov / Trivy-Config 增强 Docker Compose 与 Kubernetes 云原生 IaC 审计（Round #63）**：
   - 在 `IaCScanner._scan_docker_compose()` 新增 `pid: host` / `ipc: host` 宿主机命名空间共享检测（`OG-IAC-003`）及 `cap_add` 高危内核权限（`ALL`/`SYS_ADMIN`/`NET_ADMIN`/`SYS_PTRACE`/`SYS_MODULE`）检测（`OG-IAC-001`）；
   - 在 `IaCScanner._scan_kubernetes_yaml()` 新增敏感 `hostPath` 挂载（`/var/run/docker.sock`、`/`、`/etc`、`/root`、`/var/run`）检测（`OG-IAC-002`）。

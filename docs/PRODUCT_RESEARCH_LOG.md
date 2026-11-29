@@ -1069,3 +1069,20 @@
 - 新增 `tests/test_v71_iac_checkov_capabilities_and_hostpath.py`（2 项回归测试），全量单测增至 **209 / 209 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #64 — 2026-11-30 00:51–00:56
+
+### 对标产品与可取之处
+- **Zizmor / OpenSSF Scorecard**（GitHub Actions 供应链静态安全审计）：不仅检查常规 `issue`/`pull_request` 标题正文表达式注入，还覆盖 `pull_request.head.ref/label`、`workflow_run.head_branch/head_commit.message` 与 `workflow_dispatch` `inputs.*` 等外部可控上下文；同时对 `uses: docker://...:latest` 或未指定标签的容器 Action 强制告警，防止上游可变镜像投毒。
+
+### 核心修复与优化
+1. **GitHub Actions 表达式注入与 Docker Action 锁定检测增强（`openguard/scanners/ci_workflow_scanner.py`）**：
+   - 扩展 `SCRIPT_INJECTION_RE` 覆盖 `pull_request.head.ref/label`、`workflow_run.head_branch/head_commit.message` 及 `inputs.*` 表达式注入（`OG-CI-004`）；
+   - 新增 `uses: docker://...:latest` 与未指定标签容器 Action 的可变镜像告警（`OG-CI-006`）。
+
+### 验证结果
+- 新增 `tests/test_v72_ci_zizmor_docker_and_injection.py`（1 项回归测试），全量单测增至 **210 / 210 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
