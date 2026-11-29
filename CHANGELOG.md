@@ -5,6 +5,8 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Semgrep / Bandit / GuardDog 扩展 Python 不安全反序列化 SAST 规则（Round #66）**：
+  - 在 `CodeSecurityScanner._scan_python_ast()` 扩展 `OG-SAST-PY-002` 覆盖 `dill.loads/load`、`cloudpickle.loads/load`、`jsonpickle.decode` 与 `joblib.load`，并扩展 `OG-SAST-PY-003` 覆盖 `yaml.unsafe_load()`。
 - **对标 Gitleaks / TruffleHog 新增 CI/密钥管理平台高信号凭据规则（Round #65）**：
   - 在 `secret_rules.py` 新增 `OG-SEC-051`（GitLab Runner Token `glrt-`）、`OG-SEC-052`（Doppler Token `dp.st./dp.pt./dp.ct.`）与 `OG-SEC-053`（HashiCorp Vault Token `hvs./hvb.`），内置规则库扩充至 57 条。
 - **对标 Zizmor / OpenSSF Scorecard 增强 GitHub Actions 表达式注入与 Docker Action 锁定检测（Round #64）**：

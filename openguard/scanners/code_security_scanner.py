@@ -190,8 +190,19 @@ class CodeSecurityScanner:
                         )
                     )
 
-                # 2. CWE-502: Unsafe deserialization (pickle.loads / yaml.load / PyTorch / NumPy ML)
-                elif func_name in ("pickle.loads", "pickle.load", "marshal.loads", "shelve.open"):
+                # 2. CWE-502: Unsafe deserialization (pickle / dill / cloudpickle / joblib / yaml / PyTorch / NumPy ML)
+                elif func_name in (
+                    "pickle.loads",
+                    "pickle.load",
+                    "dill.loads",
+                    "dill.load",
+                    "cloudpickle.loads",
+                    "cloudpickle.load",
+                    "jsonpickle.decode",
+                    "joblib.load",
+                    "marshal.loads",
+                    "shelve.open",
+                ):
                     findings.append(
                         CodeSecurityFinding(
                             rule_id="OG-SAST-PY-002",
@@ -260,9 +271,9 @@ class CodeSecurityScanner:
                             remediation="移除 `allow_pickle=True`（保持默认 `False`）或改用 `safetensors` / Apache Parquet 等纯数据格式。",
                         )
                     )
-                elif func_name == "yaml.load":
+                elif func_name in ("yaml.load", "yaml.unsafe_load"):
                     loader_kw = [kw for kw in node.keywords if kw.arg == "Loader"]
-                    loader_is_safe = any(
+                    loader_is_safe = func_name == "yaml.load" and any(
                         "SafeLoader" in ast.dump(kw.value) or "CSafeLoader" in ast.dump(kw.value)
                         for kw in loader_kw
                     )

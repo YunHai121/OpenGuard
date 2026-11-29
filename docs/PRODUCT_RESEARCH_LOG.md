@@ -1102,3 +1102,20 @@
 - 新增 `tests/test_v73_gitleaks_trufflehog_tokens.py`（1 项回归测试），全量单测增至 **211 / 211 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #66 — 2026-11-30 01:51–01:56
+
+### 对标产品与可取之处
+- **Semgrep / Bandit / GuardDog**（Python 不安全反序列化 SAST 审计）：除标准库 `pickle.loads/load`、`marshal.loads` 与 `yaml.load` 外，实际 AI/Web 项目常使用 `dill`、`cloudpickle`、`jsonpickle`、`joblib.load` 及 `yaml.unsafe_load` 等具备任意代码执行能力的反序列化入口，统一纳管可显著消除 CWE-502 盲区。
+
+### 核心修复与优化
+1. **Python 不安全反序列化 SAST 规则扩展（`openguard/scanners/code_security_scanner.py`）**：
+   - 在 `_scan_python_ast()` 中扩展 `OG-SAST-PY-002` 覆盖 `dill.loads/load`、`cloudpickle.loads/load`、`jsonpickle.decode` 与 `joblib.load`；
+   - 扩展 `OG-SAST-PY-003` 覆盖 `yaml.unsafe_load()`。
+
+### 验证结果
+- 新增 `tests/test_v74_semgrep_deserialization_sinks.py`（1 项回归测试），全量单测增至 **212 / 212 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
