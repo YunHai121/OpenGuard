@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Checkov / Trivy-Config 增强 Docker Compose 与 Kubernetes 云原生 IaC 审计（Round #63）**：
+  - 在 `IaCScanner._scan_docker_compose()` 新增 `pid: host` / `ipc: host` 宿主机命名空间共享检测（`OG-IAC-003`）及 `cap_add` 高危内核权限（`ALL`/`SYS_ADMIN`/`NET_ADMIN`/`SYS_PTRACE`/`SYS_MODULE`）检测（`OG-IAC-001`）；
+  - 在 `IaCScanner._scan_kubernetes_yaml()` 新增敏感 `hostPath` 挂载（`/var/run/docker.sock`、`/`、`/etc`、`/root`、`/var/run`）检测（`OG-IAC-002`）。
 - **恶意安装脚本管道绕过检测、现代 TS SAST 扩展名及越界路径容错（Round #62）**：
   - 增强 `install_script_scanner.OG-SUP-NPM-001` 正则覆盖，补充检出 npm 生命周期脚本中 `| sudo bash`、`| /usr/bin/python3`、`dash`/`ash` 等管道执行绕过；
   - 在 `CodeSecurityScanner.scan_directory()` 补充 `.mts` / `.cts` 现代 TypeScript 扩展名 SAST 扫描支持，并为 `InstallScriptScanner` 与 `CodeSecurityScanner` 补充符号链接越界 `relative_to()` `ValueError` 防护。

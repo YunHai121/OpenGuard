@@ -221,6 +221,46 @@ class IaCScanner:
                     )
                 )
 
+            for ns_key in ("pid", "ipc"):
+                if str(svc.get(ns_key) or "").lower() == "host":
+                    ln = self._find_line(lines, f"{ns_key}:")
+                    findings.append(
+                        CodeSecurityFinding(
+                            rule_id="OG-IAC-003",
+                            rule_name=f"Docker Compose Host {ns_key.upper()} Namespace Sharing",
+                            cwe_id="CWE-250",
+                            severity=Severity.HIGH,
+                            file_path=rel,
+                            line_number=ln,
+                            snippet=f"{svc_name}: {ns_key}: host",
+                            description=f"服务 `{svc_name}` 配置了 `{ns_key}: host`，容器可直接窥探或注入宿主机进程/IPC 命名空间。",
+                            remediation=f"移除 `{ns_key}: host` 配置，保持容器隔离命名空间。",
+                        )
+                    )
+
+            cap_add = svc.get("cap_add") or []
+            if isinstance(cap_add, list):
+                dangerous_caps = [
+                    str(c).strip().upper()
+                    for c in cap_add
+                    if str(c).strip().upper() in ("ALL", "SYS_ADMIN", "NET_ADMIN", "SYS_PTRACE", "SYS_MODULE")
+                ]
+                if dangerous_caps:
+                    ln = self._find_line(lines, "cap_add")
+                    findings.append(
+                        CodeSecurityFinding(
+                            rule_id="OG-IAC-001",
+                            rule_name="Docker Compose Dangerous Linux Capabilities",
+                            cwe_id="CWE-250",
+                            severity=Severity.HIGH,
+                            file_path=rel,
+                            line_number=ln,
+                            snippet=f"{svc_name}: cap_add: {', '.join(dangerous_caps)}",
+                            description=f"服务 `{svc_name}` 通过 `cap_add` 授予高危 Linux 内核权限（{', '.join(dangerous_caps)}），显著扩大容器逃逸面。",
+                            remediation="移除高危 `cap_add` 权限，遵循最小权限原则并设置 `cap_drop: [ALL]`。",
+                        )
+                    )
+
             ports = svc.get("ports") or []
             if isinstance(ports, list):
                 for p in ports:
@@ -316,6 +356,32 @@ class IaCScanner:
                         remediation="配置 `securityContext.runAsNonRoot: true` 并指定非零 `runAsUser`（如 `1000`）。",
                     )
                 )
+
+            # OG-IAC-002: Sensitive hostPath mounts (docker.sock, /, /etc, /root)
+            for vol in pod_spec.get("volumes") or []:
+                if not isinstance(vol, dict):
+                    continue
+                hp = vol.get("hostPath")
+                if not isinstance(hp, dict):
+                    continue
+                hp_path = str(hp.get("path") or "").strip()
+                norm_hp = hp_path.rstrip("/") or "/"
+                if "docker.sock" in norm_hp or norm_hp in ("/", "/etc", "/root", "/var/run"):
+                    ln = self._find_line(lines, hp_path or "hostPath:")
+                    is_sock = "docker.sock" in norm_hp
+                    findings.append(
+                        CodeSecurityFinding(
+                            rule_id="OG-IAC-002",
+                            rule_name="Kubernetes Sensitive hostPath Volume Mount",
+                            cwe_id="CWE-250",
+                            severity=Severity.CRITICAL if is_sock else Severity.HIGH,
+                            file_path=rel,
+                            line_number=ln,
+                            snippet=f"{kind}: hostPath: {hp_path}",
+                            description=f"Kubernetes `{kind}` 通过 `hostPath` 挂载宿主机敏感路径 `{hp_path}`，易导致容器逃逸或节点接管。",
+                            remediation="改用 `emptyDir`、`ConfigMap`/`Secret` 或受限 CSI PersistentVolume 替代 `hostPath`。",
+                        )
+                    )
 
             containers = [
                 *(pod_spec.get("containers") or []),

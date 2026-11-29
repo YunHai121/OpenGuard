@@ -1052,3 +1052,20 @@
 - 新增 `tests/test_v70_install_and_sast_hardening.py`（2 项回归测试），全量单测增至 **207 / 207 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #63 — 2026-11-30 00:21–00:27
+
+### 对标产品与可取之处
+- **Checkov / Trivy-Config**（云原生 IaC 与容器编排安全审计）：针对 Docker Compose 不仅检查 `privileged: true` 与 `docker.sock` 挂载，还系统检出宿主机进程/IPC 命名空间共享（`pid: host`、`ipc: host`）及高危 Linux 内核能力授予（`cap_add` 含 `SYS_ADMIN`/`ALL`/`NET_ADMIN`/`SYS_PTRACE`/`SYS_MODULE`）；针对 Kubernetes Workload 检出通过 `hostPath` 挂载宿主机敏感路径（`/var/run/docker.sock`、`/`、`/etc`、`/root`）造成的节点逃逸风险。
+
+### 核心修复与优化
+1. **Docker Compose 与 Kubernetes 云原生 IaC 审计增强（`openguard/scanners/iac_scanner.py`）**：
+   - `_scan_docker_compose()` 新增 `pid: host` / `ipc: host` 检测（`OG-IAC-003`）及 `cap_add` 高危内核权限检测（`OG-IAC-001`）；
+   - `_scan_kubernetes_yaml()` 新增敏感 `hostPath` 挂载检测（`OG-IAC-002`，`docker.sock` 为 `CRITICAL`，`/`/`/etc`/`/root`/`/var/run` 为 `HIGH`）。
+
+### 验证结果
+- 新增 `tests/test_v71_iac_checkov_capabilities_and_hostpath.py`（2 项回归测试），全量单测增至 **209 / 209 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
