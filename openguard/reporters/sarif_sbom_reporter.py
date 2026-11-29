@@ -17,6 +17,15 @@ def _sarif_level(sev: str) -> str:
     return "note"
 
 
+def _sarif_uri(raw: str, *, strip_line: bool = False) -> str:
+    val = (raw or "").strip()
+    if strip_line and ":" in val:
+        head, tail = val.rsplit(":", 1)
+        if tail.isdigit():
+            val = head
+    return val.replace("\\", "/")
+
+
 def render_sarif(report: AuditReport) -> Dict[str, Any]:
     """Export findings in OASIS SARIF 2.1.0 format for IDE / GitLab / GitHub integration."""
     rules_map: Dict[str, Dict[str, Any]] = {}
@@ -43,7 +52,7 @@ def render_sarif(report: AuditReport) -> Dict[str, Any]:
                 "locations": [
                     {
                         "physicalLocation": {
-                            "artifactLocation": {"uri": sec.file_path},
+                            "artifactLocation": {"uri": _sarif_uri(sec.file_path)},
                             "region": {"startLine": max(1, sec.line_number), "startColumn": max(1, sec.column)},
                         }
                     }
@@ -61,7 +70,7 @@ def render_sarif(report: AuditReport) -> Dict[str, Any]:
                 "locations": [
                     {
                         "physicalLocation": {
-                            "artifactLocation": {"uri": cs.file_path},
+                            "artifactLocation": {"uri": _sarif_uri(cs.file_path)},
                             "region": {"startLine": max(1, cs.line_number)},
                         }
                     }
@@ -71,7 +80,9 @@ def render_sarif(report: AuditReport) -> Dict[str, Any]:
 
     for v in report.vulnerabilities:
         add_rule(v.id, f"Dependency Vulnerability {v.id}", v.summary, "CWE-1104")
-        uri = v.source_file or (v.import_locations[0].split(":")[0] if v.import_locations else "dependencies")
+        uri = _sarif_uri(v.source_file) if v.source_file else (
+            _sarif_uri(v.import_locations[0], strip_line=True) if v.import_locations else "dependencies"
+        )
         reach_tag = f" [reachability={v.reachability_level}]" if v.reachability_level != "unknown" else ""
         results.append(
             {
@@ -125,21 +136,27 @@ def render_cyclonedx(report: AuditReport) -> Dict[str, Any]:
     deps_map: Dict[str, List[str]] = {}
 
     comp_ref_by_name: Dict[str, str] = {}
+    comp_ref_by_eco_name: Dict[tuple[str, str], str] = {}
+    comp_ref_by_exact: Dict[tuple[str, str, str], str] = {}
     for comp in report.components:
         bom_ref = comp.purl or f"{comp.ecosystem}:{comp.name}@{comp.version}"
         comp_ref_by_name.setdefault(comp.name, bom_ref)
+        comp_ref_by_name.setdefault(comp.name.lower(), bom_ref)
+        comp_ref_by_eco_name.setdefault((comp.ecosystem.lower(), comp.name.lower()), bom_ref)
+        comp_ref_by_exact.setdefault((comp.ecosystem.lower(), comp.name.lower(), comp.version), bom_ref)
         entry: Dict[str, Any] = {
             "type": "library",
             "bom-ref": bom_ref,
             "name": comp.name,
             "version": comp.version,
-            "purl": comp.purl,
             "properties": [
                 {"name": "openguard:ecosystem", "value": comp.ecosystem},
                 {"name": "openguard:source_file", "value": comp.source_file},
                 {"name": "openguard:direct", "value": str(comp.direct).lower()},
             ],
         }
+        if comp.purl:
+            entry["purl"] = comp.purl
         if comp.license_id and comp.license_id != "UNKNOWN":
             entry["licenses"] = [{"license": {"id": comp.license_id}}]
         components_json.append(entry)
@@ -159,7 +176,16 @@ def render_cyclonedx(report: AuditReport) -> Dict[str, Any]:
             "ratings": [{"severity": str(v.severity).lower(), "score": v.cvss_score}],
             "description": v.summary,
             "recommendation": v.remediation,
-            "affects": [{"ref": comp_ref_by_name.get(v.component_name, v.component_name)}],
+            "affects": [
+                {
+                    "ref": (
+                        comp_ref_by_exact.get((v.ecosystem.lower(), v.component_name.lower(), v.component_version))
+                        or comp_ref_by_eco_name.get((v.ecosystem.lower(), v.component_name.lower()))
+                        or comp_ref_by_name.get(v.component_name)
+                        or comp_ref_by_name.get(v.component_name.lower(), v.component_name)
+                    )
+                }
+            ],
             "properties": [
                 {"name": "openguard:priority_tier", "value": v.priority_tier},
                 {"name": "openguard:cisa_kev", "value": str(v.in_cisa_kev).lower()},

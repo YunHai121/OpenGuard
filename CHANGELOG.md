@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **SARIF 2.1.0 URI 跨平台标准化与 CycloneDX `bom-ref`/`purl` 精确映射修复（Round #45）**：
+  - 修复 `sarif_sbom_reporter.render_sarif()` 未将 Windows 反斜杠转换为 POSIX `/` 及 `import_locations.split(":")[0]` 误截断 Windows 盘符路径（`C:\...` -> `C`）的问题；
+  - 修复 `render_cyclonedx()` 在多版本同名组件并存时仅绑定首个 `bom-ref` 导致 CVE `affects.ref` 错配的问题，并避免输出空字符串 `purl`。
 - **Baseline 跨平台路径归一化、`diff.noprefix` 兼容与 PyPI PEP-503 依赖安全升级（Round #44）**：
   - 修复 `baseline.fingerprint_secret()` 与 `fingerprint_sast()` 未统一 Windows/POSIX 路径分隔符导致跨平台基线指纹失配的问题，并在 `get_git_diff_added_lines()` 中显式强制 `-c diff.noprefix=false` 与拦截 `-` 开头参数注入；
   - 修复 `DependencyRemediator` 对 PyPI PEP-503 等价包名（如 `scikit_learn` vs `scikit-learn`）匹配漏修的问题，并在 `requirements.txt` 与 `pyproject.toml` 升级路径中增加防降级保护。

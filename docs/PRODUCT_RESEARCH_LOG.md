@@ -794,3 +794,18 @@
 - 新增 `tests/test_v52_baseline_cross_platform_and_dep_pep503.py`（3 项回归测试），全量单测增至 **174 / 174 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #45 — 2026-11-29 14:22–14:28
+
+### 核心修复与优化
+1. **SARIF 2.1.0 URI 跨平台标准化（`openguard/reporters/sarif_sbom_reporter.py`）**：
+   - 新增 `_sarif_uri()` 统一输出 RFC 3986 POSIX `/` 路径，并采用 `rsplit(":", 1)` 仅剥离纯数字行号后缀，防止 Windows 盘符（`C:\...`）被截断。
+2. **CycloneDX 1.5 多版本 `bom-ref` 精确索引与空 `purl` 清理（`openguard/reporters/sarif_sbom_reporter.py`）**：
+   - `render_cyclonedx()` 按 `(ecosystem, name, version)` 三元组优先匹配漏洞 `affects.ref`，并仅在 `comp.purl` 非空时写入 `"purl"` 字段。
+
+### 验证结果
+- 新增 `tests/test_v53_sarif_uri_and_cyclonedx_refs.py`（2 项回归测试），全量单测增至 **176 / 176 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
