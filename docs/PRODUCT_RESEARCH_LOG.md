@@ -911,3 +911,16 @@
 - 新增 `tests/test_v60_html_script_escape_and_badge_xml.py`（2 项回归测试），全量单测增至 **187 / 187 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #53 — 2026-11-29 18:22–18:29
+
+### 核心修复与优化
+1. **Python AST `os.environ.get()` 多层属性链解析修复（`openguard/utils/ast_analyzer.py`）**：
+   - 修复 `visit_Call()` 仅解包一层 `ast.Attribute` 导致 `os.environ.get(...)` 被识别为 `get`、未能标记 `is_env_lookup=True` 与 `env_lookup` 标签的缺陷，改为完整还原点分调用链并同步修复 `assign:` 标签去重。
+
+### 验证结果
+- 新增 `tests/test_v61_ast_analyzer_environ_get.py`（1 项回归测试），全量单测增至 **188 / 188 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。

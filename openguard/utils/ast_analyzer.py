@@ -174,7 +174,7 @@ def analyze_python_source(content: str, file_path: str = "") -> Dict[int, CodeLi
             for ln in range(start, end + 1):
                 if ln in contexts and var_name:
                     contexts[ln].assigned_var = var_name
-                    if "assign" not in contexts[ln].tags:
+                    if not any(t.startswith("assign:") for t in contexts[ln].tags):
                         contexts[ln].tags.append(f"assign:{var_name}")
             self.generic_visit(node)
 
@@ -189,12 +189,16 @@ def analyze_python_source(content: str, file_path: str = "") -> Dict[int, CodeLi
             self.generic_visit(node)
 
         def visit_Call(self, node: ast.Call) -> None:
-            func_name = ""
-            if isinstance(node.func, ast.Attribute):
-                parent = node.func.value.id if isinstance(node.func.value, ast.Name) else ""
-                func_name = f"{parent}.{node.func.attr}" if parent else node.func.attr
-            elif isinstance(node.func, ast.Name):
-                func_name = node.func.id
+            parts: List[str] = []
+            cur: ast.AST = node.func
+            while isinstance(cur, ast.Attribute):
+                parts.append(cur.attr)
+                cur = cur.value
+            if isinstance(cur, ast.Name):
+                parts.append(cur.id)
+                func_name = ".".join(reversed(parts))
+            else:
+                func_name = ".".join(reversed(parts)) if parts else ""
 
             start = node.lineno
             end = node.end_lineno or start
@@ -205,7 +209,7 @@ def analyze_python_source(content: str, file_path: str = "") -> Dict[int, CodeLi
                         contexts[ln].is_regex_definition = True
                         if "regex_def" not in contexts[ln].tags:
                             contexts[ln].tags.append("regex_def")
-                    if func_name in ("os.getenv", "os.environ.get", "getenv"):
+                    if func_name in ("os.getenv", "os.environ.get", "environ.get", "getenv"):
                         contexts[ln].is_env_lookup = True
                         if "env_lookup" not in contexts[ln].tags:
                             contexts[ln].tags.append("env_lookup")
