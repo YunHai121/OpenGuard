@@ -940,3 +940,17 @@
 - 新增 `tests/test_v62_git_history_noprefix_and_loc_exts.py`（3 项回归测试），全量单测增至 **191 / 191 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #55 — 2026-11-29 19:22–19:29
+
+### 核心修复与优化
+1. **PDF 报告控制字符清洗与 TTC 字体加载加固（`openguard/reporters/pdf_reporter.py`）**：
+   - 新增 `_XML_INVALID_CTRL_RE` 在 `Paragraph` 渲染前清洗 `\x00`、`\x1b` 等控制字符，避免含终端转义序列的代码片段导致 PDF 生成失败；
+   - `_ensure_cjk_font()` 为 `.ttc` TrueType Collection 字体显式传入 `subfontIndex=0`，兼容 Linux `wqy-zenhei.ttc` / `NotoSansCJK-Regular.ttc` 与 macOS `PingFang.ttc`。
+
+### 验证结果
+- 新增 `tests/test_v63_pdf_reporter_control_chars.py`（1 项回归测试），全量单测增至 **192 / 192 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。

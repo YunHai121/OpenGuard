@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from io import BytesIO
 from pathlib import Path
 from typing import List
@@ -22,6 +23,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from openguard.models import AuditReport
 
 _REGISTERED_FONT: str | None = None
+_XML_INVALID_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
 def _ensure_cjk_font() -> str:
@@ -42,7 +44,10 @@ def _ensure_cjk_font() -> str:
         if os.path.isfile(path):
             try:
                 font_name = "OpenGuardCJK"
-                pdfmetrics.registerFont(TTFont(font_name, path))
+                if path.lower().endswith(".ttc"):
+                    pdfmetrics.registerFont(TTFont(font_name, path, subfontIndex=0))
+                else:
+                    pdfmetrics.registerFont(TTFont(font_name, path))
                 _REGISTERED_FONT = font_name
                 return font_name
             except Exception:
@@ -129,7 +134,8 @@ def render_pdf_bytes(report: AuditReport) -> bytes:
     )
 
     def p(text: str, style: ParagraphStyle = cell_style) -> Paragraph:
-        return Paragraph(escape(str(text)), style)
+        clean = _XML_INVALID_CTRL_RE.sub("", str(text or ""))
+        return Paragraph(escape(clean), style)
 
     s = report.summary
     story: List[object] = []

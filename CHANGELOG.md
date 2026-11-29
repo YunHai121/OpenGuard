@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **PDF 报告 XML 控制字符清洗与跨平台 TTC 字体索引修复（Round #55）**：
+  - 在 `pdf_reporter.render_pdf_bytes()` 中过滤 `\x00`、ANSI `\x1b` 等 XML 1.0 非法控制字符，防止 ReportLab `Paragraph` 解析崩溃；
+  - 在 `_ensure_cjk_font()` 加载 `.ttc` 字体集时显式传入 `subfontIndex=0`，提升 Linux/macOS/Windows 跨平台渲染稳定性。
 - **Git 历史扫描 `diff.noprefix` 兼容、无 Git 容错与 LOC 现代扩展名补充（Round #54）**：
   - 修复 `GitHistoryScanner.scan_history()` 在 `diff.noprefix=true` 下 `+++ b/` 前缀缺失导致历史幽灵密钥静默漏报的缺陷，并为 `get_git_metadata()` 增加缺失 `git` 可执行文件时的异常兜底；
   - 在 `loc_counter.LANGUAGE_MAP` 补充 `.mjs`、`.cjs`、`.mts`、`.cts`、`.cc`、`.hpp` 扩展名统计支持。
