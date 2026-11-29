@@ -5,6 +5,8 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **SPDX 复合许可证 `AND` / `OR` 表达式合规评估修复（Round #46）**：
+  - 修复 `LicenseAnalyzer._check_pair()` 未处理 `MIT AND GPL-3.0` / `Apache-2.0 AND AGPL-3.0` 等合取（`AND`）复合许可证导致强传染性义务被静默放行的合规绕过缺陷，并修复带括号复合表达式（如 `(MIT OR GPL-3.0)`、`MIT OR (Apache-2.0 AND GPL-3.0)`）与 `LGPL-3.0 OR GPL-3.0` 的最小/最大严格度判定。
 - **SARIF 2.1.0 URI 跨平台标准化与 CycloneDX `bom-ref`/`purl` 精确映射修复（Round #45）**：
   - 修复 `sarif_sbom_reporter.render_sarif()` 未将 Windows 反斜杠转换为 POSIX `/` 及 `import_locations.split(":")[0]` 误截断 Windows 盘符路径（`C:\...` -> `C`）的问题；
   - 修复 `render_cyclonedx()` 在多版本同名组件并存时仅绑定首个 `bom-ref` 导致 CVE `affects.ref` 错配的问题，并避免输出空字符串 `purl`。

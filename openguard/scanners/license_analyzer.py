@@ -248,20 +248,66 @@ LICENSE_TEXT_SIGNATURES: List[Tuple[str, List[List[str]]]] = [
 ]
 
 
+def _strip_outer_parens(expr: str) -> str:
+    s = expr.strip()
+    while s.startswith("(") and s.endswith(")"):
+        depth = 0
+        balanced = True
+        for idx, ch in enumerate(s):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0 and idx < len(s) - 1:
+                    balanced = False
+                    break
+        if balanced and depth == 0:
+            s = s[1:-1].strip()
+        else:
+            break
+    return s
+
+
+def _split_spdx_op(expr: str, op: str) -> List[str]:
+    """Split an SPDX expression on top-level ` OR ` / ` AND ` outside parentheses."""
+    parts: List[str] = []
+    depth = 0
+    last = 0
+    upper = expr.upper()
+    token = f" {op} "
+    i = 0
+    while i < len(expr):
+        ch = expr[i]
+        if ch == "(":
+            depth += 1
+        elif ch == ")" and depth > 0:
+            depth -= 1
+        elif depth == 0 and upper.startswith(token, i):
+            parts.append(expr[last:i].strip())
+            i += len(token)
+            last = i
+            continue
+        i += 1
+    if parts:
+        parts.append(expr[last:].strip())
+        return [p for p in parts if p]
+    return []
+
+
 def normalize_spdx_id(raw: str) -> str:
     """Normalize verbose license strings from metadata into clean SPDX identifiers."""
     if not raw:
         return "UNKNOWN"
-    s = raw.strip()
+    s = _strip_outer_parens(raw)
     upper = s.upper()
     if upper in ("UNKNOWN", "NONE", "UNSPECIFIED", ""):
         return "UNKNOWN"
-    if " OR " in upper:
-        parts = [normalize_spdx_id(p) for p in re.split(r"\s+OR\s+", s, flags=re.I)]
-        return " OR ".join(parts)
-    if " AND " in upper:
-        parts = [normalize_spdx_id(p) for p in re.split(r"\s+AND\s+", s, flags=re.I)]
-        return " AND ".join(parts)
+    or_parts = _split_spdx_op(s, "OR")
+    if or_parts:
+        return " OR ".join(normalize_spdx_id(p) for p in or_parts)
+    and_parts = _split_spdx_op(s, "AND")
+    if and_parts:
+        return " AND ".join(normalize_spdx_id(p) for p in and_parts)
     if "MULAN" in upper and "2" in upper:
         return "MulanPSL-2.0"
     if "AGPL" in upper or "AFFERO GENERAL PUBLIC LICENSE" in upper:
@@ -443,16 +489,37 @@ class LicenseAnalyzer:
 
         return conflicts
 
-    @staticmethod
+    @classmethod
     def _check_pair(
+        cls,
         project_lic: str,
         dep_lic: str,
     ) -> Tuple[LicenseCompatibility, Severity, str, str]:
-        # Handle dual licenses like "MIT OR GPL-3.0" permissively
-        if " OR " in dep_lic.upper():
-            options = [normalize_spdx_id(part) for part in re.split(r"\s+OR\s+", dep_lic, flags=re.I)]
-            if any(opt in PERMISSIVE_LICENSES for opt in options):
-                return LicenseCompatibility.COMPATIBLE, Severity.INFO, "", ""
+        dep_clean = _strip_outer_parens(dep_lic)
+        compat_rank = {
+            LicenseCompatibility.COMPATIBLE: 0,
+            LicenseCompatibility.REVIEW_REQUIRED: 1,
+            LicenseCompatibility.INCOMPATIBLE: 2,
+        }
+        sev_rank = {
+            Severity.INFO: 0,
+            Severity.LOW: 1,
+            Severity.MEDIUM: 2,
+            Severity.HIGH: 3,
+            Severity.CRITICAL: 4,
+        }
+
+        or_options = _split_spdx_op(dep_clean, "OR")
+        if or_options:
+            results = [cls._check_pair(project_lic, opt) for opt in or_options]
+            return min(results, key=lambda r: (compat_rank[r[0]], sev_rank[r[1]]))
+
+        and_parts = _split_spdx_op(dep_clean, "AND")
+        if and_parts:
+            results = [cls._check_pair(project_lic, part) for part in and_parts]
+            return max(results, key=lambda r: (compat_rank[r[0]], sev_rank[r[1]]))
+
+        dep_lic = dep_clean
 
         dep_is_strong = dep_lic in STRONG_COPYLEFT_LICENSES or any(
             dep_lic.startswith(x) for x in ("GPL-", "AGPL-", "SSPL-")

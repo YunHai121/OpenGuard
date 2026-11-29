@@ -809,3 +809,17 @@
 - 新增 `tests/test_v53_sarif_uri_and_cyclonedx_refs.py`（2 项回归测试），全量单测增至 **176 / 176 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #46 — 2026-11-29 14:52–14:58
+
+### 核心修复与优化
+1. **SPDX 复合 `AND` / `OR` 许可证表达式精确评估（`openguard/scanners/license_analyzer.py`）**：
+   - 新增 `_strip_outer_parens()` 与括号感知的顶层分割器 `_split_spdx_op()`，遵循 SPDX `AND` 优先于 `OR` 的语义；
+   - `LicenseAnalyzer._check_pair()` 对 `AND` 合取取最严格风险（如 `MIT AND GPL-3.0` 判定 `INCOMPATIBLE`），对 `OR` 析取取最宽松选项（如 `LGPL-3.0 OR GPL-3.0` 判定 `REVIEW_REQUIRED`，`MIT OR (Apache-2.0 AND GPL-3.0)` 判定 `COMPATIBLE`）。
+
+### 验证结果
+- 新增 `tests/test_v54_spdx_compound_and_or_licenses.py`（2 项回归测试），全量单测增至 **178 / 178 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
