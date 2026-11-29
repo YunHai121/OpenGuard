@@ -823,3 +823,17 @@
 - 新增 `tests/test_v54_spdx_compound_and_or_licenses.py`（2 项回归测试），全量单测增至 **178 / 178 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #47 — 2026-11-29 15:22–15:28
+
+### 核心修复与优化
+1. **漏洞扫描版本解析与 Monorepo 多版本去重修复（`openguard/scanners/vuln_scanner.py`）**：
+   - `_safe_parse_version()` 拒绝 `<` / `!=` 开头约束，避免将版本上界误判为实际安装版本；`_query_osv_batch()` 剥离复合版本尾部并跳过上界约束；
+   - `VulnScanner.scan_components()` 将去重键扩展为 `(id, ecosystem, pkg_norm, version)`，确保 Monorepo 内同包多受影响版本均可检出，同时支持 PyPI PEP-503 归一化。
+
+### 验证结果
+- 新增 `tests/test_v55_vuln_scanner_versions_and_monorepo.py`（2 项回归测试），全量单测增至 **180 / 180 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。

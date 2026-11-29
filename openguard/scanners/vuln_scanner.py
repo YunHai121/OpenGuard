@@ -484,7 +484,10 @@ def _levenshtein(a: str, b: str) -> int:
 
 
 def _safe_parse_version(ver_str: str) -> Optional[Version]:
-    cleaned = re.sub(r"^[vV~^=<>!\s]+", "", ver_str.strip())
+    raw = ver_str.strip()
+    if raw.startswith(("<", "!=")):
+        return None
+    cleaned = re.sub(r"^[vV~^=<>!\s]+", "", raw)
     cleaned = cleaned.split(",")[0].split(" ")[0].strip()
     if not cleaned or cleaned in ("unspecified", "*", "latest"):
         return None
@@ -512,22 +515,26 @@ class VulnScanner:
     def scan_components(self, components: List[DependencyComponent]) -> List[VulnerabilityFinding]:
         """Identify known CVEs (offline + online OSV) and potential typosquatting packages."""
         findings: List[VulnerabilityFinding] = []
-        seen: set[Tuple[str, str]] = set()
+        seen: set[Tuple[str, str, str, str]] = set()
+
+        def _norm_pkg(eco: str, name: str) -> str:
+            low = name.lower().strip()
+            return re.sub(r"[-_.]+", "-", low) if eco.lower() == "pypi" else low
 
         # 1. Offline CVE knowledge base
         for comp in components:
             parsed_ver = _safe_parse_version(comp.version)
-            pkg_lower = comp.name.lower()
+            pkg_norm = _norm_pkg(comp.ecosystem, comp.name)
             for entry in OFFLINE_CVE_DB:
                 if entry["ecosystem"].lower() != comp.ecosystem.lower():
                     continue
-                if entry["package"].lower() != pkg_lower:
+                if _norm_pkg(entry["ecosystem"], entry["package"]) != pkg_norm:
                     continue
                 if parsed_ver is None:
                     continue
                 threshold = _safe_parse_version(entry["affected_lt"])
                 if threshold and parsed_ver < threshold:
-                    key = (entry["id"], pkg_lower)
+                    key = (entry["id"], comp.ecosystem.lower(), pkg_norm, comp.version)
                     if key not in seen:
                         seen.add(key)
                         findings.append(
@@ -565,7 +572,7 @@ class VulnScanner:
                 dist = _levenshtein(low_name, pop)
                 # Flag 1-edit distance on >=5 char packages or 2-edit transposition on >=7 chars
                 if (dist == 1 and len(pop) >= 5) or (dist == 2 and len(pop) >= 7 and sorted(low_name) == sorted(pop)):
-                    key = (f"TYPO-{low_name}", low_name)
+                    key = (f"TYPO-{comp.ecosystem.lower()}", comp.ecosystem.lower(), low_name, comp.version)
                     if key not in seen:
                         seen.add(key)
                         findings.append(
@@ -590,7 +597,7 @@ class VulnScanner:
         if not self.offline and components:
             osv_hits = self._query_osv_batch(components)
             for hit in osv_hits:
-                key = (hit.id, hit.component_name.lower())
+                key = (hit.id, hit.ecosystem.lower(), _norm_pkg(hit.ecosystem, hit.component_name), hit.component_version)
                 if key not in seen:
                     seen.add(key)
                     findings.append(hit)
@@ -601,11 +608,14 @@ class VulnScanner:
         queries = []
         indexed_comps: List[DependencyComponent] = []
         for comp in components:
-            if comp.version in ("unspecified", "*", "latest", ""):
+            raw_ver = comp.version.strip()
+            if raw_ver in ("unspecified", "*", "latest", "") or raw_ver.startswith(("<", "!=")):
                 continue
             if comp.ecosystem not in ("PyPI", "npm", "Go", "Maven", "crates.io", "Packagist"):
                 continue
-            clean_v = re.sub(r"^[vV~^=<>!\s]+", "", comp.version.strip())
+            clean_v = re.sub(r"^[vV~^=<>!\s]+", "", raw_ver).split(",")[0].split(" ")[0].strip()
+            if not clean_v:
+                continue
             queries.append(
                 {
                     "version": clean_v,

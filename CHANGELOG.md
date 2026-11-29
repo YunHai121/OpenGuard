@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **漏洞扫描器版本上界误判与 Monorepo 多版本 CVE 漏报修复（Round #47）**：
+  - 修复 `vuln_scanner._safe_parse_version()` 将 `<3.0.0` / `!=2.31.0` 等无下界约束误解析为已安装版本并清理 `_query_osv_batch()` 复合版本字符串；
+  - 修复 `VulnScanner.scan_components()` 按 `(id, pkg_lower)` 去重导致 Monorepo 多版本受影响组件被静默折叠的问题，并对齐 PyPI PEP-503 包名归一化。
 - **SPDX 复合许可证 `AND` / `OR` 表达式合规评估修复（Round #46）**：
   - 修复 `LicenseAnalyzer._check_pair()` 未处理 `MIT AND GPL-3.0` / `Apache-2.0 AND AGPL-3.0` 等合取（`AND`）复合许可证导致强传染性义务被静默放行的合规绕过缺陷，并修复带括号复合表达式（如 `(MIT OR GPL-3.0)`、`MIT OR (Apache-2.0 AND GPL-3.0)`）与 `LGPL-3.0 OR GPL-3.0` 的最小/最大严格度判定。
 - **SARIF 2.1.0 URI 跨平台标准化与 CycloneDX `bom-ref`/`purl` 精确映射修复（Round #45）**：
