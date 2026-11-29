@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **忽略规则路径前缀误匹配修复与 `--diff` 跨平台路径对齐（Round #48）**：
+  - 修复 `config.is_path_excluded()` 对 `src/v1` 等无通配符路径执行字符串前缀匹配导致 `src/v10/handler.py` 等同前缀兄弟目录被静默跳过扫描的漏报缺陷；
+  - 统一 `OpenGuardAuditor` `--diff` / `--staged` 增量过滤路径的 POSIX `/` 归一化。
 - **漏洞扫描器版本上界误判与 Monorepo 多版本 CVE 漏报修复（Round #47）**：
   - 修复 `vuln_scanner._safe_parse_version()` 将 `<3.0.0` / `!=2.31.0` 等无下界约束误解析为已安装版本并清理 `_query_osv_batch()` 复合版本字符串；
   - 修复 `VulnScanner.scan_components()` 按 `(id, pkg_lower)` 去重导致 Monorepo 多版本受影响组件被静默折叠的问题，并对齐 PyPI PEP-503 包名归一化。

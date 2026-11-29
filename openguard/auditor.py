@@ -210,11 +210,13 @@ class OpenGuardAuditor:
             code_findings = [
                 cs
                 for cs in code_findings
-                if cs.file_path in diff_added_map
-                and (cs.line_number in diff_added_map[cs.file_path] or cs.line_number == 1)
+                if (norm_cs := cs.file_path.replace("\\", "/")) in diff_added_map
+                and (cs.line_number in diff_added_map[norm_cs] or cs.line_number == 1)
             ]
             vulnerabilities = [
-                v for v in vulnerabilities if (not v.source_file) or (v.source_file in changed_files)
+                v
+                for v in vulnerabilities
+                if (not v.source_file) or (v.source_file.replace("\\", "/") in changed_files)
             ]
 
         # 6b. Optional Baseline Suppression (Semgrep/Gitleaks-style legacy debt suppression)

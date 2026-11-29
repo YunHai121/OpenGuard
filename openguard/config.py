@@ -166,6 +166,15 @@ def is_path_excluded(rel_path: str, exclude_patterns: List[str]) -> bool:
                 return True
         if fnmatch.fnmatch(norm, pat) or fnmatch.fnmatch(filename, pat):
             return True
-        if "/" in pat and norm.startswith(pat.rstrip("*")):
-            return True
+        if pat.endswith("/**"):
+            prefix = pat[:-3].rstrip("/")
+            if prefix and (norm == prefix or norm.startswith(prefix + "/")):
+                return True
+        elif pat.endswith("/*"):
+            prefix = pat[:-2].rstrip("/")
+            if prefix and (norm == prefix or norm.startswith(prefix + "/")):
+                return True
+        elif "/" in pat and not any(ch in pat for ch in "*?["):
+            if norm == pat or norm.startswith(pat + "/"):
+                return True
     return False

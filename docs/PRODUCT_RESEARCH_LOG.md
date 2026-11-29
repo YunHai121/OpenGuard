@@ -837,3 +837,18 @@
 - 新增 `tests/test_v55_vuln_scanner_versions_and_monorepo.py`（2 项回归测试），全量单测增至 **180 / 180 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #48 — 2026-11-29 15:52–15:58
+
+### 核心修复与优化
+1. **`.openguardignore` 路径前缀误跳过漏报修复（`openguard/config.py`）**：
+   - 修复 `is_path_excluded()` 中 `norm.startswith(pat.rstrip("*"))` 导致 `src/v1` 误跳过 `src/v10/handler.py`、`src/v1_backup.py` 的边界漏洞，改为按 `/**`、`/*` 与精确目录边界（`pat + "/"`）匹配。
+2. **`--diff` / `--staged` 增量过滤路径归一化（`openguard/auditor.py`）**：
+   - 将 SAST 与依赖漏洞增量过滤时的 `file_path` / `source_file` 统一转换为 POSIX `/` 路径，保障 Windows 与 Linux CI 一致性。
+
+### 验证结果
+- 新增 `tests/test_v56_config_exclude_and_diff_paths.py`（1 项回归测试），全量单测增至 **181 / 181 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
