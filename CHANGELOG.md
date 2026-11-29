@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **Baseline 跨平台路径归一化、`diff.noprefix` 兼容与 PyPI PEP-503 依赖安全升级（Round #44）**：
+  - 修复 `baseline.fingerprint_secret()` 与 `fingerprint_sast()` 未统一 Windows/POSIX 路径分隔符导致跨平台基线指纹失配的问题，并在 `get_git_diff_added_lines()` 中显式强制 `-c diff.noprefix=false` 与拦截 `-` 开头参数注入；
+  - 修复 `DependencyRemediator` 对 PyPI PEP-503 等价包名（如 `scikit_learn` vs `scikit-learn`）匹配漏修的问题，并在 `requirements.txt` 与 `pyproject.toml` 升级路径中增加防降级保护。
 - **SBOM 多组件影响 Diff 漏检与 SLSA 摘要剥离校验修复（Round #43）**：
   - 修复 `sbom_tools.diff_cyclonedx_sboms()` 仅索引漏洞 `affects[0]` 导致多组件受影响 CVE 漏报的问题，并升级 `score_sbom_quality()` 的 `specVersion` 为数值元组比较（兼容 `1.10+`）；
   - 修复 `slsa_provenance.verify_slsa_provenance()` 对缺少 `digest.sha256` 的文件 subject 静默放行的校验绕过缺陷。

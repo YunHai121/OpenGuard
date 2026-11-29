@@ -778,3 +778,19 @@
 - 新增 `tests/test_v51_sbom_multi_affects_and_slsa_digest.py`（2 项回归测试），全量单测增至 **171 / 171 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #44 — 2026-11-29 13:52–13:58
+
+### 核心修复与优化
+1. **Baseline 跨平台指纹与 `diff.noprefix` 兼容加固（`openguard/baseline.py`）**：
+   - `fingerprint_secret()` 与 `fingerprint_sast()` 统一将 `file_path` 归一化为 POSIX `/` 路径，确保 Windows 本地生成的基线与 Linux GitLab CI 完全一致；
+   - `get_git_diff_added_lines()` 显式传参 `-c diff.noprefix=false` 并拦截 `-` 开头的 `base_ref` 参数注入。
+2. **PyPI PEP-503 等价包名自动升级与防降级保护（`openguard/remediation/dep_remediator.py`）**：
+   - 新增 `_norm_pkg()` 将 PyPI 包名按 PEP 503 归一化（`[-_.]+` -> `-`），并在 `requirements.txt` 与 `pyproject.toml` 升级路径中增加 `old_ver >= fixed` 防降级保护。
+
+### 验证结果
+- 新增 `tests/test_v52_baseline_cross_platform_and_dep_pep503.py`（3 项回归测试），全量单测增至 **174 / 174 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。

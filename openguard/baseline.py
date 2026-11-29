@@ -24,7 +24,8 @@ def _sha16(raw: str) -> str:
 
 
 def fingerprint_secret(f: SecretFinding) -> str:
-    return f"sec:{_sha16(f'{f.rule_id}|{f.file_path}|{f.raw_hash}|{f.is_historical_only}')}"
+    norm_path = (f.file_path or "").replace("\\", "/")
+    return f"sec:{_sha16(f'{f.rule_id}|{norm_path}|{f.raw_hash}|{f.is_historical_only}')}"
 
 
 def fingerprint_vuln(v: VulnerabilityFinding) -> str:
@@ -36,8 +37,9 @@ def fingerprint_license(lc: LicenseConflict) -> str:
 
 
 def fingerprint_sast(cs: CodeSecurityFinding) -> str:
+    norm_path = (cs.file_path or "").replace("\\", "/")
     norm_snip = re.sub(r"\s+", " ", cs.snippet.strip())
-    return f"sast:{_sha16(f'{cs.rule_id}|{cs.file_path}|{norm_snip}')}"
+    return f"sast:{_sha16(f'{cs.rule_id}|{norm_path}|{norm_snip}')}"
 
 
 def build_baseline(report: AuditReport) -> Dict[str, Any]:
@@ -150,7 +152,9 @@ def get_git_diff_added_lines(
     base_ref: Optional[str] = None,
 ) -> Dict[str, Set[int]]:
     """Return `{posix_rel_path: {added_1based_line_numbers}}` from `git diff`."""
-    cmd = ["git", "-c", "core.quotepath=false", "diff", "-U0", "--no-color"]
+    if base_ref and base_ref.startswith("-"):
+        return {}
+    cmd = ["git", "-c", "core.quotepath=false", "-c", "diff.noprefix=false", "diff", "-U0", "--no-color"]
     if staged:
         cmd.append("--cached")
     elif base_ref:
@@ -175,7 +179,7 @@ def get_git_diff_added_lines(
     if res.returncode != 0 and base_ref and not staged:
         try:
             res = subprocess.run(
-                ["git", "-c", "core.quotepath=false", "diff", "-U0", "--no-color", base_ref],
+                ["git", "-c", "core.quotepath=false", "-c", "diff.noprefix=false", "diff", "-U0", "--no-color", base_ref],
                 cwd=str(repo_root),
                 capture_output=True,
                 text=True,

@@ -75,7 +75,7 @@ class DependencyRemediator:
                 continue
             fixed = raw_fixed.lstrip("vV")
             eco_key = self._norm_eco(v.ecosystem)
-            key = (eco_key, v.component_name.lower())
+            key = (eco_key, self._norm_pkg(eco_key, v.component_name))
             prev = upgrades.get(key)
             if prev is None or self._ver_tuple(fixed) > self._ver_tuple(prev):
                 upgrades[key] = fixed
@@ -85,7 +85,8 @@ class DependencyRemediator:
 
         manifest_files: Dict[str, str] = {}
         for c in report.components:
-            if (self._norm_eco(c.ecosystem), c.name.lower()) in upgrades and c.source_file:
+            c_eco = self._norm_eco(c.ecosystem)
+            if (c_eco, self._norm_pkg(c_eco, c.name)) in upgrades and c.source_file:
                 manifest_files[c.source_file] = c.ecosystem
 
         result = DepRemediationResult(applied=apply)
@@ -172,6 +173,13 @@ class DependencyRemediator:
         return low
 
     @staticmethod
+    def _norm_pkg(eco_key: str, name: str) -> str:
+        low = (name or "").lower().strip()
+        if eco_key == "pypi":
+            return re.sub(r"[-_.]+", "-", low)
+        return low
+
+    @staticmethod
     def _ver_tuple(ver: str) -> Tuple[int, ...]:
         parts = re.findall(r"\d+", ver)
         return tuple(int(p) for p in parts) if parts else (0,)
@@ -212,8 +220,11 @@ class DependencyRemediator:
             m = pat.match(raw_no_nl)
             if m:
                 indent, pkg, extras, op, old_ver, tail = m.groups()
-                fixed = upgrades.get(("pypi", pkg.lower()))
+                fixed = upgrades.get(("pypi", cls._norm_pkg("pypi", pkg)))
                 if fixed and old_ver != fixed:
+                    if old_ver and cls._ver_tuple(old_ver) >= cls._ver_tuple(fixed):
+                        out_lines.append(line)
+                        continue
                     is_maj = cls._is_major_upgrade(old_ver, fixed, "pypi")
                     if is_maj and not allow_major:
                         skipped.append(f"{pkg}: {old_ver} -> {fixed} [BREAKING MAJOR skipped]")
@@ -240,14 +251,17 @@ class DependencyRemediator:
         for (eco, pkg_low), fixed in upgrades.items():
             if eco != "pypi":
                 continue
+            pkg_pat = r"[-_.]+".join(re.escape(part) for part in pkg_low.split("-") if part)
+            if not pkg_pat:
+                continue
             pat = re.compile(
-                rf'(["\'])({re.escape(pkg_low)}(?:\[[^\]]+\])?\s*(?:==|>=|~=)\s*)([^"\';,\s]+)(["\'])',
+                rf'(["\'])({pkg_pat}(?:\[[^\]]+\])?\s*(?:==|>=|~=)\s*)([^"\';,\s]+)(["\'])',
                 re.I,
             )
 
             def _repl(m: re.Match[str]) -> str:
                 old_v = m.group(3)
-                if old_v == fixed:
+                if old_v == fixed or cls._ver_tuple(old_v) >= cls._ver_tuple(fixed):
                     return m.group(0)
                 is_maj = cls._is_major_upgrade(old_v, fixed, "pypi")
                 if is_maj and not allow_major:
