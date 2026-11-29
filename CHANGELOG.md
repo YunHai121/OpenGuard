@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **DX 仓库探测与 GitLab CI / 权限异常容错加固（Round #57）**：
+  - 在 `dx.detect_repo_stack()` 中补充 `.gitlab-ci.yml` -> `"GitLab CI"` 生态识别与 `.pre-commit-config.yml` 识别，并为目录遍历增加 `OSError`/`PermissionError` 容错；
+  - 在 `dx.run_doctor()` 中补充 `.gitlab/CODEOWNERS` 与 `docs/CODEOWNERS` 治理文件识别。
 - **MCP Server JSON-RPC 2.0 协议健壮性与边界校验加固（Round #56）**：
   - 修复 `mcp_server.handle_jsonrpc_request()` 收到非对象 JSON（如 `[]`、`null`）时触发 `AttributeError` 崩溃的缺陷，返回标准 `-32600 Invalid Request`；
   - 完善无 `id` 通知（如 `initialized`）静默放行及 `tools/call` 非对象 `arguments` 参数返回 `-32602 Invalid params`。

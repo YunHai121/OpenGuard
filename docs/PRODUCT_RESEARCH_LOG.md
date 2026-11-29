@@ -968,3 +968,17 @@
 - 新增 `tests/test_v64_mcp_jsonrpc_edge_cases.py`（2 项回归测试），全量单测增至 **194 / 194 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #57 — 2026-11-29 20:56–21:06
+
+### 核心修复与优化
+1. **DX 仓库探测与 GitLab CI / 权限异常容错加固（`openguard/dx.py`）**：
+   - `detect_repo_stack()` 新增 `.gitlab-ci.yml` -> `"GitLab CI"` 生态识别与 `.pre-commit-config.yml` 识别，并对目录遍历 `iterdir()` 增加 `OSError`/`PermissionError` 容错；
+   - `run_doctor()` 扩展识别 `.gitlab/CODEOWNERS` 与 `docs/CODEOWNERS` 治理文件。
+
+### 验证结果
+- 新增 `tests/test_v65_dx_gitlab_and_edge_cases.py`（3 项回归测试），全量单测增至 **197 / 197 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

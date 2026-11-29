@@ -67,13 +67,21 @@ def detect_repo_stack(repo_root: Path) -> Dict[str, Any]:
     # Check top-level and immediate child directories (depth <= 2) quickly
     candidates: List[Path] = []
     if root.is_dir():
-        for item in sorted(root.iterdir()):
+        try:
+            top_items = sorted(root.iterdir())
+        except OSError:
+            top_items = []
+        for item in top_items:
             if item.name in DEFAULT_EXCLUDE_DIRS:
                 continue
             if item.is_file():
                 candidates.append(item)
             elif item.is_dir():
-                for sub in sorted(item.iterdir()):
+                try:
+                    sub_items = sorted(item.iterdir())
+                except OSError:
+                    sub_items = []
+                for sub in sub_items:
                     if sub.is_file() and sub.name not in DEFAULT_EXCLUDE_DIRS:
                         candidates.append(sub)
 
@@ -106,6 +114,8 @@ def detect_repo_stack(repo_root: Path) -> Dict[str, Any]:
     has_gitlab_ci = (root / ".gitlab-ci.yml").is_file()
     if has_github_ci:
         _add_eco("GitHub Actions")
+    if has_gitlab_ci:
+        _add_eco("GitLab CI")
 
     has_git = (root / ".git").exists()
     pre_commit_hook = root / ".git" / "hooks" / "pre-commit"
@@ -113,7 +123,9 @@ def detect_repo_stack(repo_root: Path) -> Dict[str, Any]:
         pre_commit_hook.is_file()
         and "openguard" in pre_commit_hook.read_text(encoding="utf-8", errors="replace").lower()
     )
-    has_precommit_yaml = (root / ".pre-commit-config.yaml").is_file()
+    has_precommit_yaml = (root / ".pre-commit-config.yaml").is_file() or (
+        root / ".pre-commit-config.yml"
+    ).is_file()
 
     project_license = LicenseAnalyzer().detect_project_license(root) if root.is_dir() else "UNKNOWN"
 
@@ -353,7 +365,15 @@ def run_doctor(repo_root: Path) -> Dict[str, Any]:
     has_dependabot = (target_dir / ".github" / "dependabot.yml").is_file() or (
         target_dir / ".github" / "dependabot.yaml"
     ).is_file()
-    has_codeowners = (target_dir / ".github" / "CODEOWNERS").is_file() or (target_dir / "CODEOWNERS").is_file()
+    has_codeowners = any(
+        (target_dir / rel).is_file()
+        for rel in (
+            ".github/CODEOWNERS",
+            ".gitlab/CODEOWNERS",
+            "docs/CODEOWNERS",
+            "CODEOWNERS",
+        )
+    )
     if stack["has_ci"]:
         extras = []
         if has_dependabot:
