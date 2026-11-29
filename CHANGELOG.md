@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **SBOM 多组件影响 Diff 漏检与 SLSA 摘要剥离校验修复（Round #43）**：
+  - 修复 `sbom_tools.diff_cyclonedx_sboms()` 仅索引漏洞 `affects[0]` 导致多组件受影响 CVE 漏报的问题，并升级 `score_sbom_quality()` 的 `specVersion` 为数值元组比较（兼容 `1.10+`）；
+  - 修复 `slsa_provenance.verify_slsa_provenance()` 对缺少 `digest.sha256` 的文件 subject 静默放行的校验绕过缺陷。
 - **自定义策略 `/**/` Glob 匹配与治理检查遍历剪枝修复（Round #42）**：
   - 修复 `PolicyEngine.scan_custom_code_rules()` 中 `src/**/*.py` 类 `/**/` Glob 无法匹配直接子文件 `src/app.py` 的边界问题；
   - 将 `GovernanceChecker` `OG-GOV-008` 的全盘 `rglob("*")` 替换为提前剪枝 `DEFAULT_EXCLUDE_DIRS` 的 `os.walk()`，避免扫描大型 `node_modules`/`.venv` 目录。

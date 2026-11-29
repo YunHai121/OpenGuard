@@ -165,9 +165,14 @@ def verify_slsa_provenance(
     if repo_root is not None:
         root = Path(repo_root).resolve()
         for subj in subjects:
+            if not isinstance(subj, dict):
+                continue
             name = str(subj.get("name", ""))
+            if "#" in name:
+                continue
             expected_sha = (subj.get("digest") or {}).get("sha256")
-            if "#" in name or not expected_sha:
+            if not expected_sha:
+                errors.append(f"Missing sha256 digest for subject: {name}")
                 continue
             target = (root / name).resolve()
             if not target.is_file() or not target.is_relative_to(root):

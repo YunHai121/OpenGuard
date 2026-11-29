@@ -762,3 +762,19 @@
 - 新增 `tests/test_v50_policy_glob_and_gov_walk.py`（2 项回归测试），全量单测增至 **169 / 169 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #43 — 2026-11-29 13:22–13:28
+
+### 核心修复与优化
+1. **SBOM Diff 多组件 `affects` 全量索引与 `specVersion` 数值比较（`openguard/sbom_tools.py`）**：
+   - 修复 `diff_cyclonedx_sboms()` 仅读取 `affects[0]` 导致同一 CVE 影响多个组件时漏报第 2+ 个组件的问题；
+   - 将 `score_sbom_quality()` 的 `specVersion` 版本对比由字典序升级为数值元组，避免 `"1.10" < "1.4"` 误判。
+2. **SLSA v1.0 证明防摘要剥离篡改校验（`openguard/reporters/slsa_provenance.py`）**：
+   - 修复 `verify_slsa_provenance()` 在非 `#` 文件 subject 缺失 `digest.sha256` 时静默跳过校验的绕过隐患。
+
+### 验证结果
+- 新增 `tests/test_v51_sbom_multi_affects_and_slsa_digest.py`（2 项回归测试），全量单测增至 **171 / 171 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。

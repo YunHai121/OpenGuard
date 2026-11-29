@@ -146,10 +146,11 @@ def diff_cyclonedx_sboms(before: Dict[str, Any], after: Dict[str, Any]) -> SBOMD
                 continue
             vid = str(v["id"])
             affects = v.get("affects") or []
-            ref = str(affects[0].get("ref", "")) if (isinstance(affects, list) and affects and isinstance(affects[0], dict)) else ""
             ratings = v.get("ratings") or []
             sev = str(ratings[0].get("severity", "unknown")).upper() if (isinstance(ratings, list) and ratings and isinstance(ratings[0], dict)) else "UNKNOWN"
-            vmap[(vid, ref)] = {"id": vid, "ref": ref, "severity": sev, "description": str(v.get("description") or "")}
+            refs = [str(a.get("ref", "")) for a in affects if isinstance(a, dict)] if isinstance(affects, list) else []
+            for ref in (refs or [""]):
+                vmap[(vid, ref)] = {"id": vid, "ref": ref, "severity": sev, "description": str(v.get("description") or "")}
         return vmap
 
     b_vulns = index_vulns(before)
@@ -204,7 +205,8 @@ def score_sbom_quality(sbom: Dict[str, Any]) -> SBOMQualityReport:
     checks: List[Dict[str, Any]] = []
 
     # 1. Spec format & version (1.5 pts)
-    spec_ok = sbom.get("bomFormat") == "CycloneDX" and str(sbom.get("specVersion", "")) >= "1.4" and bool(sbom.get("serialNumber"))
+    ver_parts = tuple(int(p) for p in str(sbom.get("specVersion", "0")).split(".")[:2] if p.isdigit())
+    spec_ok = sbom.get("bomFormat") == "CycloneDX" and ver_parts >= (1, 4) and bool(sbom.get("serialNumber"))
     checks.append({"id": "NTIA-1", "name": "CycloneDX Spec & Serial Number", "score": 1.5 if spec_ok else 0.0, "max": 1.5, "passed": spec_ok})
 
     # 2. Author / Tool & Timestamp (1.5 pts)
