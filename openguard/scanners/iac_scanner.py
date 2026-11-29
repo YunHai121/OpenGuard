@@ -71,7 +71,11 @@ class IaCScanner:
         excludes = exclude_patterns or []
         findings: List[CodeSecurityFinding] = []
         for dirpath, dirnames, filenames in os.walk(root):
-            rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            try:
+                rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            except ValueError:
+                dirnames[:] = []
+                continue
             dirnames[:] = [
                 d
                 for d in sorted(dirnames)
@@ -127,7 +131,10 @@ class IaCScanner:
             content = fpath.read_text(encoding="utf-8", errors="replace")
         except OSError:
             return []
-        rel = fpath.resolve().relative_to(root.resolve()).as_posix()
+        try:
+            rel = fpath.resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            rel = fpath.name
         return self.scan_content(content, rel)
 
     def scan_content(self, content: str, rel: str) -> List[CodeSecurityFinding]:

@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **Dockerfile / IaC 扫描器管道执行检测增强与越界路径容错（Round #59）**：
+  - 增强 `dockerfile_scanner.PIPE_SHELL_RE` 正则覆盖，补充检出 `| sudo bash`、`| /bin/sh`、`| env ash`、`| python3` 等管道执行绕过；
+  - 为 `DockerfileScanner` 与 `IaCScanner` 的 `os.walk()` 及 `scan_file()` 补充 `relative_to()` 越界 `ValueError` 防护，防止符号链接指向仓库外路径时扫描崩溃。
 - **CI/CD 流水线管道执行检测增强与越界路径容错（Round #58）**：
   - 增强 `ci_workflow_scanner.PIPE_TO_SHELL_RE` 正则覆盖，补充检出 GitHub Actions / GitLab CI 中 `| sudo bash`、`| env ash`、`| /bin/sh` 等特权/绝对路径/Alpine Shell 管道执行绕过；
   - 为 `.github/workflows` 遍历增加 `OSError` 容错，并为 `os.walk()` 符号链接越界 `relative_to()` 增加 `ValueError` 防护。

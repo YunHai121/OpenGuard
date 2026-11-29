@@ -18,7 +18,10 @@ ENV_SECRET_RE = re.compile(
     r"^\s*(?:ENV|ARG)\s+([A-Za-z_][A-Za-z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY)[A-Za-z0-9_]*)\s*(?:=|\s+)\s*['\"]?([^'\"\s#]+)['\"]?",
     re.I,
 )
-PIPE_SHELL_RE = re.compile(r"(?:curl|wget)\s+[^|\n]*\|\s*(?:sh|bash|zsh|python)\b", re.I)
+PIPE_SHELL_RE = re.compile(
+    r"(?:curl|wget)\s+[^|\n]*\|\s*(?:(?:sudo|env)\s+)?(?:/[\w/.-]*/)?(?:sh|bash|zsh|dash|ash|python3?|pwsh|powershell)\b",
+    re.I,
+)
 COPY_SECRET_FILE_RE = re.compile(
     r"^\s*(?:COPY|ADD)\s+(?:--\S+\s+)*[^\n]*(?:^|[\s/\"'])"
     r"(?:\.env(?:\.(?:prod|production|local|staging|dev))?|\.npmrc|\.pypirc|id_rsa|id_ed25519|[A-Za-z0-9_.\-]+\.(?:pem|key|p12|pfx|jks))(?=$|[\s/\"'])",
@@ -49,7 +52,11 @@ class DockerfileScanner:
         excludes = exclude_patterns or []
         findings: List[CodeSecurityFinding] = []
         for dirpath, dirnames, filenames in os.walk(root):
-            rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            try:
+                rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            except ValueError:
+                dirnames[:] = []
+                continue
             dirnames[:] = [
                 d
                 for d in sorted(dirnames)
@@ -70,7 +77,10 @@ class DockerfileScanner:
             content = fpath.read_text(encoding="utf-8", errors="replace")
         except OSError:
             return []
-        rel = fpath.resolve().relative_to(root.resolve()).as_posix()
+        try:
+            rel = fpath.resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            rel = fpath.name
         return self.scan_content(content, rel)
 
     def scan_content(self, content: str, rel: str) -> List[CodeSecurityFinding]:

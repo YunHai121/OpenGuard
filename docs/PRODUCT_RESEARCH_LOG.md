@@ -996,3 +996,17 @@
 - 新增 `tests/test_v66_ci_pipe_to_shell_and_symlink.py`（2 项回归测试），全量单测增至 **199 / 199 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #59 — 2026-11-29 22:10–22:15
+
+### 核心修复与优化
+1. **Dockerfile / IaC 扫描器管道执行检测增强与越界路径容错（`openguard/scanners/dockerfile_scanner.py` & `openguard/scanners/iac_scanner.py`）**：
+   - 增强 `dockerfile_scanner.PIPE_SHELL_RE` 正则覆盖，补充检出 `| sudo bash`、`| /bin/sh`、`| env ash`、`| python3` 等管道执行绕过；
+   - 为 `DockerfileScanner` 与 `IaCScanner` 的 `os.walk()` 及 `scan_file()` 补充 `relative_to()` 越界 `ValueError` 防护，防止符号链接指向仓库外路径时扫描崩溃。
+
+### 验证结果
+- 新增 `tests/test_v67_docker_iac_pipe_and_symlink.py`（2 项回归测试），全量单测增至 **201 / 201 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
