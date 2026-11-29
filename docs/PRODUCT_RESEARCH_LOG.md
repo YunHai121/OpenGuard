@@ -852,3 +852,17 @@
 - 新增 `tests/test_v56_config_exclude_and_diff_paths.py`（1 项回归测试），全量单测增至 **181 / 181 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #49 — 2026-11-29 16:22–16:29
+
+### 核心修复与优化
+1. **Python 密钥自动修复 AST 导入定位与路径穿越防护（`openguard/remediation/secret_remediator.py`）**：
+   - 新增 `_find_python_import_insert_line()`，利用 `ast.parse()` 跳过多行模块 Docstring 与 `from __future__ import ...` 后再插入 `import os`，彻底消除修复后代码出现 `SyntaxError` 的风险；
+   - 增加 `(root / rel_path).resolve().is_relative_to(root)` 防护，拦截异常报告中的 `../` 路径穿越写入。
+
+### 验证结果
+- 新增 `tests/test_v57_secret_remediator_future_import_and_traversal.py`（1 项回归测试），全量单测增至 **182 / 182 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。

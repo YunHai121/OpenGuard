@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **密钥自动修复 `import os` 语法破坏与路径穿越防护（Round #49）**：
+  - 修复 `SecretRemediator.remediate()` 在含多行模块 Docstring 或 `from __future__ import annotations` 的 Python 文件中错误插入 `import os` 导致 `SyntaxError` 的缺陷，改为基于 AST 精确定位于 Docstring 与 `__future__` 导入之后；
+  - 为 `SecretRemediator.remediate()` 增加 `resolve().is_relative_to(root)` 路径穿越校验。
 - **忽略规则路径前缀误匹配修复与 `--diff` 跨平台路径对齐（Round #48）**：
   - 修复 `config.is_path_excluded()` 对 `src/v1` 等无通配符路径执行字符串前缀匹配导致 `src/v10/handler.py` 等同前缀兄弟目录被静默跳过扫描的漏报缺陷；
   - 统一 `OpenGuardAuditor` `--diff` / `--staged` 增量过滤路径的 POSIX `/` 归一化。

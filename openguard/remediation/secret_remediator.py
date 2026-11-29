@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import difflib
 import re
 import shutil
@@ -37,6 +38,39 @@ class RemediationResult:
 
 
 from typing import Optional  # noqa: E402
+
+
+def _find_python_import_insert_line(lines: List[str]) -> int:
+    """Return 0-based line index after module docstring and `from __future__` imports."""
+    insert_pos = 0
+    for i, ln in enumerate(lines):
+        if ln.startswith("#!") or ln.startswith("# -*-") or ln.startswith("# coding"):
+            insert_pos = i + 1
+        elif ln.strip():
+            break
+
+    try:
+        tree = ast.parse("".join(lines))
+    except SyntaxError:
+        for i, ln in enumerate(lines):
+            s = ln.strip()
+            if i < insert_pos or not s or s.startswith("#"):
+                continue
+            if s.startswith("from __future__ import"):
+                insert_pos = i + 1
+            else:
+                break
+        return insert_pos
+
+    for idx, stmt in enumerate(tree.body):
+        if idx == 0 and isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
+            insert_pos = max(insert_pos, getattr(stmt, "end_lineno", stmt.lineno))
+            continue
+        if isinstance(stmt, ast.ImportFrom) and stmt.module == "__future__":
+            insert_pos = max(insert_pos, getattr(stmt, "end_lineno", stmt.lineno))
+            continue
+        break
+    return insert_pos
 
 
 def _make_env_var_name(line: str, rule_id: str, index: int) -> str:
@@ -78,8 +112,8 @@ class SecretRemediator:
         backup_dir = root / ".openguard_backup"
 
         for rel_path, file_findings in sorted(by_file.items()):
-            fpath = root / rel_path
-            if not fpath.is_file():
+            fpath = (root / rel_path).resolve()
+            if not fpath.is_relative_to(root) or not fpath.is_file():
                 continue
 
             original_text = fpath.read_text(encoding="utf-8", errors="replace")
@@ -157,12 +191,7 @@ class SecretRemediator:
 
             # Ensure `import os` exists for modified Python files
             if is_py and not re.search(r"^\s*import\s+os\b|^\s*from\s+os\s+import\b", original_text, re.M):
-                insert_pos = 0
-                for i, l in enumerate(new_lines):
-                    if l.startswith("#!") or l.startswith("# -*-") or l.lstrip().startswith('"""') or l.lstrip().startswith("'''"):
-                        insert_pos = i + 1
-                    elif l.strip():
-                        break
+                insert_pos = _find_python_import_insert_line(new_lines)
                 new_lines.insert(insert_pos, "import os\n")
 
             modified_text = "".join(new_lines)
