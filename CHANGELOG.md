@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **自定义策略 `/**/` Glob 匹配与治理检查遍历剪枝修复（Round #42）**：
+  - 修复 `PolicyEngine.scan_custom_code_rules()` 中 `src/**/*.py` 类 `/**/` Glob 无法匹配直接子文件 `src/app.py` 的边界问题；
+  - 将 `GovernanceChecker` `OG-GOV-008` 的全盘 `rglob("*")` 替换为提前剪枝 `DEFAULT_EXCLUDE_DIRS` 的 `os.walk()`，避免扫描大型 `node_modules`/`.venv` 目录。
 - **JS/TS 多行 ES Module `import` 可达性分析漏报修复（Round #41）**：
   - 修复 `ReachabilityAnalyzer._extract_js_imports_and_calls()` 逐行匹配导致多行 `import {\n ...\n} from 'pkg'` 漏检并误将高危 CVE（如 `CVE-2025-55182`）降级为 `unreachable` 的漏报缺陷；同步支持 `import type`、`import * as` 与动态 `import()` 语法。
 - **密钥扫描默认目录剪枝与 npm 联动窃密钩子覆盖扩展（Round #40）**：

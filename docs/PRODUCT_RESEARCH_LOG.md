@@ -747,3 +747,18 @@
 - 新增 `tests/test_v49_multiline_js_reachability.py`（1 项回归测试），全量单测增至 **167 / 167 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #42 — 2026-11-29 12:52–12:58
+
+### 核心修复与优化
+1. **自定义策略 `/**/` Glob 零层子目录匹配修复（`openguard/scanners/policy_engine.py`）**：
+   - 新增 `_match_glob()` 辅助函数处理 `/**/` 模式（如 `src/**/*.py` 同步兼容 `src/app.py`），修复自定义 YAML SAST 规则 `paths` / `exclude_paths` 在零层嵌套目录失效的边界问题。
+2. **治理检查 `OG-GOV-008` 目录剪枝性能优化（`openguard/scanners/governance_checker.py`）**：
+   - 将 `root.rglob("*")` 替换为按 `DEFAULT_EXCLUDE_DIRS` 提前剪枝的 `os.walk()` 并命中即退出，消除大型仓库遍历 `node_modules`/`.venv` 的性能瓶颈。
+
+### 验证结果
+- 新增 `tests/test_v50_policy_glob_and_gov_walk.py`（2 项回归测试），全量单测增至 **169 / 169 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。

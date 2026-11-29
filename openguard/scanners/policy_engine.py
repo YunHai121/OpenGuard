@@ -123,6 +123,13 @@ class PolicyEngine:
                         continue
                     files.append(fpath)
 
+        def _match_glob(rel_p: str, name_p: str, pat_p: str) -> bool:
+            if fnmatch.fnmatch(rel_p, pat_p) or fnmatch.fnmatch(name_p, pat_p):
+                return True
+            if "/**/" in pat_p:
+                return fnmatch.fnmatch(rel_p, pat_p.replace("/**/", "/"))
+            return False
+
         findings: List[CodeSecurityFinding] = []
         for fpath in files:
             rel = fpath.resolve().relative_to(repo_root).as_posix()
@@ -130,8 +137,8 @@ class PolicyEngine:
             applicable = [
                 rule
                 for rule in compiled
-                if any(fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(fname, p) for p in rule[5])
-                and not any(fnmatch.fnmatch(rel, ep) or fnmatch.fnmatch(fname, ep) for ep in rule[6])
+                if any(_match_glob(rel, fname, p) for p in rule[5])
+                and not any(_match_glob(rel, fname, ep) for ep in rule[6])
             ]
             if not applicable:
                 continue

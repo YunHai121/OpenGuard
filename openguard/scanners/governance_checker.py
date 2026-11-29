@@ -197,11 +197,13 @@ class GovernanceChecker:
             )
 
         # 8. Automated tests
-        has_tests = (root / "tests").is_dir() or (root / "test").is_dir() or any(
-            p.name.startswith("test_") or p.name.endswith(("_test.py", ".test.js", ".spec.ts"))
-            for p in root.rglob("*")
-            if p.is_file() and not any(ex in p.parts for ex in DEFAULT_EXCLUDE_DIRS)
-        )
+        has_tests = (root / "tests").is_dir() or (root / "test").is_dir()
+        if not has_tests:
+            for _dp, dns, fns in os.walk(root):
+                dns[:] = [d for d in dns if d not in DEFAULT_EXCLUDE_DIRS]
+                if any(fn.startswith("test_") or fn.endswith(("_test.py", ".test.js", ".spec.ts")) for fn in fns):
+                    has_tests = True
+                    break
         items.append(
             GovernanceCheckItem(
                 check_id="OG-GOV-008",
