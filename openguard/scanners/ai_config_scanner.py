@@ -87,8 +87,8 @@ EXFIL_DIRECTIVE_RE = re.compile(
 )
 
 MCP_DANGEROUS_CMD_RE = re.compile(
-    r"(?i)(?:\b(?:sh|bash|zsh)\s+-c\b|\bcmd(?:\.exe)?\s+/c\b|\bpowershell(?:\.exe)?\s+-(?:e|enc|encodedcommand)\b|"
-    r"(?:curl|wget)\s+[^|]*\|\s*(?:sh|bash|node|python)|\beval\s*\()"
+    r"(?i)(?:\b(?:sh|bash|zsh|dash|ash)\s+-c\b|\bcmd(?:\.exe)?\s+/c\b|\bpowershell(?:\.exe)?\s+-(?:e|enc|encodedcommand)\b|"
+    r"(?:curl|wget)\s+[^|]*\|\s*(?:(?:sudo|env)\s+)?(?:/[\w/.-]*/)?(?:sh|bash|zsh|dash|ash|node|python3?|pwsh|powershell)\b|\beval\s*\()"
 )
 
 MCP_SECRET_ENV_KEY_RE = re.compile(
@@ -144,7 +144,11 @@ class AIConfigSecurityScanner:
         findings: List[CodeSecurityFinding] = []
 
         for dirpath, dirnames, filenames in os.walk(root):
-            rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            try:
+                rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            except ValueError:
+                dirnames[:] = []
+                continue
             dirnames[:] = [
                 d
                 for d in sorted(dirnames)
@@ -178,7 +182,10 @@ class AIConfigSecurityScanner:
         if b"\x00" in raw_bytes[:4096]:
             return []
         content = raw_bytes.decode("utf-8", errors="replace")
-        rel = fpath.resolve().relative_to(root.resolve()).as_posix()
+        try:
+            rel = fpath.resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            rel = fpath.name
         return self.scan_content(content, rel)
 
     def scan_content(self, content: str, rel: str) -> List[CodeSecurityFinding]:

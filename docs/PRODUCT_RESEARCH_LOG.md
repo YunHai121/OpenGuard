@@ -1024,3 +1024,17 @@
 - 新增 `tests/test_v68_requirements_markers_and_dep_symlink.py`（2 项回归测试），全量单测增至 **203 / 203 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #61 — 2026-11-29 23:10–23:15
+
+### 核心修复与优化
+1. **AI/MCP 配置与 ML 模型扫描器命令绕过检测及越界路径容错（`openguard/scanners/ai_config_scanner.py` & `openguard/scanners/ml_model_scanner.py`）**：
+   - 增强 `MCP_DANGEROUS_CMD_RE` 正则覆盖，补充检出 `.mcp.json` 中 `| sudo bash`、`| /usr/bin/python3`、`dash/ash -c` 等投毒命令；
+   - 为 `AIConfigSecurityScanner` 与 `MLModelScanner` 的 `os.walk()` 及 `scan_file()` 补充 `relative_to()` 越界 `ValueError` 防护。
+
+### 验证结果
+- 新增 `tests/test_v69_ai_ml_scanner_hardening.py`（2 项回归测试），全量单测增至 **205 / 205 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

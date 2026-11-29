@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **AI/MCP 配置与 ML 模型扫描器命令绕过检测及越界路径容错（Round #61）**：
+  - 增强 `ai_config_scanner.MCP_DANGEROUS_CMD_RE` 正则覆盖，补充检出 `.mcp.json` 中 `| sudo bash`、`| /usr/bin/python3`、`dash/ash -c` 等投毒命令；
+  - 为 `AIConfigSecurityScanner` 与 `MLModelScanner` 的 `os.walk()` 及 `scan_file()` 补充 `relative_to()` 越界 `ValueError` 防护。
 - **Python 3.10 安装依赖对齐与依赖解析越界路径容错（Round #60）**：
   - 在 `requirements.txt` 同步补充 `tomli>=2.0.1; python_version < '3.11'`，确保 Python 3.10 用户使用 `pip install -r requirements.txt && pip install -e . --no-build-isolation --no-deps` 时可直接解析 `pyproject.toml`；
   - 为 `DependencyParser.parse_repository()` 的 `os.walk()` 补充 `relative_to()` 越界 `ValueError` 防护，防止外部符号链接导致依赖/SBOM 解析崩溃。

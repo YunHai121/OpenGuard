@@ -178,7 +178,11 @@ class MLModelScanner:
         findings: List[CodeSecurityFinding] = []
 
         for dirpath, dirnames, filenames in os.walk(root):
-            rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            try:
+                rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            except ValueError:
+                dirnames[:] = []
+                continue
             dirnames[:] = [
                 d
                 for d in sorted(dirnames)
@@ -203,7 +207,10 @@ class MLModelScanner:
         except OSError:
             return []
 
-        rel = fpath.resolve().relative_to(root.resolve()).as_posix()
+        try:
+            rel = fpath.resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            rel = fpath.name
         hits: List[Tuple[str, List[str]]] = []
 
         # 1. ZIP-packaged PyTorch / TorchScript checkpoint (magic PK\x03\x04)
