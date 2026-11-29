@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **Python 3.10 安装依赖对齐与依赖解析越界路径容错（Round #60）**：
+  - 在 `requirements.txt` 同步补充 `tomli>=2.0.1; python_version < '3.11'`，确保 Python 3.10 用户使用 `pip install -r requirements.txt && pip install -e . --no-build-isolation --no-deps` 时可直接解析 `pyproject.toml`；
+  - 为 `DependencyParser.parse_repository()` 的 `os.walk()` 补充 `relative_to()` 越界 `ValueError` 防护，防止外部符号链接导致依赖/SBOM 解析崩溃。
 - **Dockerfile / IaC 扫描器管道执行检测增强与越界路径容错（Round #59）**：
   - 增强 `dockerfile_scanner.PIPE_SHELL_RE` 正则覆盖，补充检出 `| sudo bash`、`| /bin/sh`、`| env ash`、`| python3` 等管道执行绕过；
   - 为 `DockerfileScanner` 与 `IaCScanner` 的 `os.walk()` 及 `scan_file()` 补充 `relative_to()` 越界 `ValueError` 防护，防止符号链接指向仓库外路径时扫描崩溃。

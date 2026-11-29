@@ -93,7 +93,11 @@ class DependencyParser:
             return comp
 
         for dirpath, dirnames, filenames in os.walk(root):
-            rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            try:
+                rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+            except ValueError:
+                dirnames[:] = []
+                continue
             dirnames[:] = [
                 d
                 for d in sorted(dirnames)

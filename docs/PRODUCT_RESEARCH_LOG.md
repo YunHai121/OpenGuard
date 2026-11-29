@@ -1010,3 +1010,17 @@
 - 新增 `tests/test_v67_docker_iac_pipe_and_symlink.py`（2 项回归测试），全量单测增至 **201 / 201 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #60 — 2026-11-29 22:40–22:45
+
+### 核心修复与优化
+1. **Python 3.10 安装依赖对齐与依赖解析越界路径容错（`requirements.txt` & `openguard/scanners/dependency_parser.py`）**：
+   - 在 `requirements.txt` 同步补充 `tomli>=2.0.1; python_version < '3.11'`，与 `pyproject.toml` 保持一致，保障 Python 3.10 环境通过 `pip install -r requirements.txt && pip install -e . --no-build-isolation --no-deps` 开箱即用；
+   - 为 `DependencyParser.parse_repository()` 的 `os.walk()` 补充 `relative_to()` 越界 `ValueError` 防护，防止外部符号链接导致依赖/SBOM 解析崩溃。
+
+### 验证结果
+- 新增 `tests/test_v68_requirements_markers_and_dep_symlink.py`（2 项回归测试），全量单测增至 **203 / 203 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
