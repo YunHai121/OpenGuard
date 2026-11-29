@@ -924,3 +924,19 @@
 - 新增 `tests/test_v61_ast_analyzer_environ_get.py`（1 项回归测试），全量单测增至 **188 / 188 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。
+
+---
+
+## Round #54 — 2026-11-29 18:52–18:59
+
+### 核心修复与优化
+1. **Git 历史扫描 `diff.noprefix` 兼容与无 Git 环境兜底（`openguard/scanners/git_history_scanner.py`）**：
+   - `scan_history()` 显式传入 `-c diff.noprefix=false`，防止全局 Git 配置开启 `diff.noprefix` 时历史幽灵密钥漏报；
+   - `get_git_metadata()` 增加 `try/except` 与超时保护，容器/精简环境缺失 `git` 时安全返回 `(None, None)`。
+2. **代码行数统计扩展名扩容（`openguard/utils/loc_counter.py`）**：
+   - `LANGUAGE_MAP` 新增 `.mjs`/`.cjs`/`.mts`/`.cts`/`.cc`/`.hpp` 支持。
+
+### 验证结果
+- 新增 `tests/test_v62_git_history_noprefix_and_loc_exts.py`（3 项回归测试），全量单测增至 **191 / 191 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `ERROR=0`。

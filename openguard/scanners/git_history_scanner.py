@@ -21,34 +21,40 @@ class GitHistoryScanner:
     @staticmethod
     def get_git_metadata(repo_path: Path) -> Tuple[Optional[str], Optional[str]]:
         """Return `(branch, short_commit_sha)` if `repo_path` is a Git repository."""
-        if not (repo_path / ".git").exists():
-            check = subprocess.run(
-                ["git", "rev-parse", "--is-inside-work-tree"],
+        try:
+            if not (repo_path / ".git").exists():
+                check = subprocess.run(
+                    ["git", "rev-parse", "--is-inside-work-tree"],
+                    cwd=str(repo_path),
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=10,
+                )
+                if check.returncode != 0:
+                    return None, None
+
+            branch_res = subprocess.run(
+                ["git", "rev-parse", "--abbrev-ref", "HEAD"],
                 cwd=str(repo_path),
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
+                timeout=10,
             )
-            if check.returncode != 0:
-                return None, None
-
-        branch_res = subprocess.run(
-            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
-            cwd=str(repo_path),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-        sha_res = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=str(repo_path),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
+            sha_res = subprocess.run(
+                ["git", "rev-parse", "--short", "HEAD"],
+                cwd=str(repo_path),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=10,
+            )
+        except Exception:
+            return None, None
         branch = branch_res.stdout.strip() if branch_res.returncode == 0 else None
         commit = sha_res.stdout.strip() if sha_res.returncode == 0 else None
         return branch, commit
@@ -67,6 +73,8 @@ class GitHistoryScanner:
             "git",
             "-c",
             "core.quotepath=false",
+            "-c",
+            "diff.noprefix=false",
             "log",
             f"-n{self.config.max_git_commits}",
             "--no-merges",

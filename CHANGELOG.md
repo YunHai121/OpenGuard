@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **Git 历史扫描 `diff.noprefix` 兼容、无 Git 容错与 LOC 现代扩展名补充（Round #54）**：
+  - 修复 `GitHistoryScanner.scan_history()` 在 `diff.noprefix=true` 下 `+++ b/` 前缀缺失导致历史幽灵密钥静默漏报的缺陷，并为 `get_git_metadata()` 增加缺失 `git` 可执行文件时的异常兜底；
+  - 在 `loc_counter.LANGUAGE_MAP` 补充 `.mjs`、`.cjs`、`.mts`、`.cts`、`.cc`、`.hpp` 扩展名统计支持。
 - **Python AST `os.environ.get()` 环境变量读取识别失效修复（Round #53）**：
   - 修复 `ast_analyzer.analyze_python_source()` 仅展开单层 `ast.Attribute` 导致 `os.environ.get(...)` 被截断为 `"get"`、无法触发 `is_env_lookup` 误报降噪的缺陷，同时去重多行赋值的 `assign:` 标签。
 - **HTML 报告内联 JSON XSS 防护与 SVG 徽章 XML 转义加固（Round #52）**：
