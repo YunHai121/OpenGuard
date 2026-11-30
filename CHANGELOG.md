@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Biome / Ruff / Trivy / uv 扩展 DX 仓库技术栈探测并加固文件系统异常防护（Round #92）**：
+  - `openguard/dx.py`：在 `detect_repo_stack()` 中扩展 `manifest_map` 支持 `Pipfile`、`Pipfile.lock`、`pdm.lock`、`bun.lock`、`bun.lockb`、`build.gradle`、`build.gradle.kts` 与 `compose.yaml`；扩展 AI 配置探测覆盖 `.windsurfrules`、`GEMINI.md`、`cline_mcp_settings.json` 与 `windsurf_mcp_config.json`；为 `.github/workflows` 遍历与 `.git/hooks/pre-commit` 读取补充 `OSError` 容错防护。
+  - 新增回归测试 `tests/test_v100_dx_stack_manifests_and_oserror.py`（2 个测试用例）。
 - **对标 Socket.dev / GuardDog / Snyk MCP 加固 AI 编程助手包安全预检防线（Round #91）**：
   - `openguard/mcp_server.py`：在 `check_package_safety` 中新增 Shell 元字符/空格与前导 `-` CLI 参数注入拦截（如 `requests; curl ...`、`--extra-index-url=...`、空包名均直接返回 `BLOCK`）；扩展 `SLOPSQUAT_SUSPICIOUS_RE` 覆盖 `python3-*` 及 `-chatgpt/gpt4/claude/llm-helper/sdk` 等 AI 幻觉包命名模式。
   - 新增回归测试 `tests/test_v99_mcp_package_guardrail_injection.py`（2 个测试用例）。

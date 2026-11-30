@@ -45,15 +45,22 @@ def detect_repo_stack(repo_root: Path) -> Dict[str, Any]:
         "requirements-dev.txt": "PyPI",
         "uv.lock": "PyPI",
         "poetry.lock": "PyPI",
+        "Pipfile": "PyPI",
+        "Pipfile.lock": "PyPI",
+        "pdm.lock": "PyPI",
         "package.json": "npm",
         "package-lock.json": "npm",
         "yarn.lock": "npm",
         "pnpm-lock.yaml": "npm",
+        "bun.lock": "npm",
+        "bun.lockb": "npm",
         "go.mod": "Go",
         "go.sum": "Go",
         "Cargo.toml": "Cargo",
         "Cargo.lock": "Cargo",
         "pom.xml": "Maven",
+        "build.gradle": "Maven",
+        "build.gradle.kts": "Maven",
         "Gemfile": "RubyGems",
         "Gemfile.lock": "RubyGems",
         "composer.json": "Composer",
@@ -62,6 +69,7 @@ def detect_repo_stack(repo_root: Path) -> Dict[str, Any]:
         "docker-compose.yml": "IaC/DockerCompose",
         "docker-compose.yaml": "IaC/DockerCompose",
         "compose.yml": "IaC/DockerCompose",
+        "compose.yaml": "IaC/DockerCompose",
     }
 
     # Check top-level and immediate child directories (depth <= 2) quickly
@@ -102,15 +110,28 @@ def detect_repo_stack(repo_root: Path) -> Dict[str, Any]:
             _add_eco("IaC/Terraform")
             manifests.append(rel)
             has_iac = True
-        elif fname in (".cursorrules", "CLAUDE.md", "AGENTS.md", ".mcp.json", "mcp.json"):
+        elif fname in (
+            ".cursorrules",
+            ".windsurfrules",
+            "CLAUDE.md",
+            "AGENTS.md",
+            "GEMINI.md",
+            ".mcp.json",
+            "mcp.json",
+            "cline_mcp_settings.json",
+            "windsurf_mcp_config.json",
+        ):
             _add_eco("AI Coding Rules")
             manifests.append(rel)
             has_ai_configs = True
 
     gh_workflows_dir = root / ".github" / "workflows"
-    has_github_ci = gh_workflows_dir.is_dir() and any(
-        p.suffix.lower() in (".yml", ".yaml") for p in gh_workflows_dir.iterdir() if p.is_file()
-    )
+    try:
+        has_github_ci = gh_workflows_dir.is_dir() and any(
+            p.suffix.lower() in (".yml", ".yaml") for p in gh_workflows_dir.iterdir() if p.is_file()
+        )
+    except OSError:
+        has_github_ci = False
     has_gitlab_ci = (root / ".gitlab-ci.yml").is_file()
     if has_github_ci:
         _add_eco("GitHub Actions")
@@ -119,10 +140,13 @@ def detect_repo_stack(repo_root: Path) -> Dict[str, Any]:
 
     has_git = (root / ".git").exists()
     pre_commit_hook = root / ".git" / "hooks" / "pre-commit"
-    has_openguard_hook = (
-        pre_commit_hook.is_file()
-        and "openguard" in pre_commit_hook.read_text(encoding="utf-8", errors="replace").lower()
-    )
+    try:
+        has_openguard_hook = (
+            pre_commit_hook.is_file()
+            and "openguard" in pre_commit_hook.read_text(encoding="utf-8", errors="replace").lower()
+        )
+    except OSError:
+        has_openguard_hook = False
     has_precommit_yaml = (root / ".pre-commit-config.yaml").is_file() or (
         root / ".pre-commit-config.yml"
     ).is_file()

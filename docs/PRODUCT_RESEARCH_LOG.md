@@ -1548,3 +1548,21 @@
 - 新增 `tests/test_v99_mcp_package_guardrail_injection.py`（2 项回归测试），全量单测增至 **259 / 259 通过**（112.278s）；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #92 — DX 仓库技术栈探测扩展与 OSError 容错加固（2026-11-30）
+
+### 对标产品与可取之处
+- **Biome / Ruff / Trivy / uv**（零配置技术栈自发现与跨平台容错）：项目初始化与诊断需兼容现代包管理器锁文件（Bun `bun.lock`/`bun.lockb`、PDM `pdm.lock`、Pipenv `Pipfile`、Gradle `build.gradle.kts`）及主流 AI 编程助手配置（`GEMINI.md`、`.windsurfrules`、`cline_mcp_settings.json`、`windsurf_mcp_config.json`），且在目录或钩子不可读时优雅降级不崩溃。
+
+### 核心修复与优化
+1. **DX 仓库探测增强与加固（`openguard/dx.py`）**：
+   - `detect_repo_stack()` 扩展 `manifest_map` 支持 `Pipfile`、`Pipfile.lock`、`pdm.lock`、`bun.lock`、`bun.lockb`、`build.gradle`、`build.gradle.kts` 与 `compose.yaml`；
+   - 扩展 AI 配置探测覆盖 `.windsurfrules`、`GEMINI.md`、`cline_mcp_settings.json` 与 `windsurf_mcp_config.json`；
+   - 为 `.github/workflows` 遍历与 `.git/hooks/pre-commit` 读取补充 `OSError` 容错防护。
+
+### 验证结果
+- 新增 `tests/test_v100_dx_stack_manifests_and_oserror.py`（2 项回归测试），全量单测增至 **261 / 261 通过**（113.713s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
