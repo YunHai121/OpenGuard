@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 GitHub Dependency Review / Interlynk sbomqs 完善 CycloneDX SBOM 差异报告与多评分严重度提取（Round #89）**：
+  - `openguard/sbom_tools.py`：优化 `diff_cyclonedx_sboms()` 从多个 CycloneDX `ratings` 条目中提取最高严重度（避免仅取首项 `ratings[0]` 漏报高危评分）；在 `render_sbom_diff_markdown()` 中新增 `### Version Changes`（版本变更对比表）与 `### Removed Components`（移除组件表），补齐 PR 依赖审查可读性。
+  - 新增回归测试 `tests/test_v97_sbom_diff_tables_and_ratings.py`（1 个测试用例）。
 - **对标 Trivy / Semgrep / Zizmor 完善 SARIF 2.1.0 代码扫描元数据规范（Round #88）**：
   - `openguard/reporters/sarif_sbom_reporter.py`：在 `render_sarif()` 中新增 `_sarif_security_severity()`（映射 `CRITICAL: 9.5` / `HIGH: 7.5` / `MEDIUM: 5.0` / `LOW: 2.5`）、`external/cwe/cwe-*` 标准化标签、`precision: "high"`、`rule.help` 修复建议、`results[].ruleIndex` 索引关联以及基于规则与位置生成的 `_sarif_fingerprint()`（`partialFingerprints.primaryLocationLineHash`），全面适配 GitHub Code Scanning 与 GitLab SAST 去重与严重度排序。
   - 新增回归测试 `tests/test_v96_sarif_security_severity_and_fingerprints.py`（1 个测试用例）。

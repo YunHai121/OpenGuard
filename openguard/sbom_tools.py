@@ -159,7 +159,17 @@ def diff_cyclonedx_sboms(before: Dict[str, Any], after: Dict[str, Any]) -> SBOMD
             vid = str(v["id"])
             affects = v.get("affects") or []
             ratings = v.get("ratings") or []
-            sev = str(ratings[0].get("severity", "unknown")).upper() if (isinstance(ratings, list) and ratings and isinstance(ratings[0], dict)) else "UNKNOWN"
+            sev_rank = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "INFO": 0, "NONE": 0}
+            sev = "UNKNOWN"
+            if isinstance(ratings, list):
+                best_rank = -1
+                for r in ratings:
+                    if isinstance(r, dict) and r.get("severity"):
+                        cand = str(r["severity"]).upper()
+                        rank = sev_rank.get(cand, 0)
+                        if rank > best_rank:
+                            best_rank = rank
+                            sev = cand
             refs = [str(a.get("ref", "")) for a in affects if isinstance(a, dict)] if isinstance(affects, list) else []
             for ref in (refs or [""]):
                 vmap[(vid, ref)] = {"id": vid, "ref": ref, "severity": sev, "description": str(v.get("description") or "")}
@@ -202,6 +212,16 @@ def render_sbom_diff_markdown(diff: SBOMDiffResult) -> str:
     if diff.added_components:
         lines.extend(["### Added Components", "", "| Component | Ecosystem | Version | License |", "| :--- | :--- | :---: | :---: |"])
         for c in diff.added_components[:30]:
+            lines.append(f"| `{c['name']}` | {c['ecosystem']} | `{c['version']}` | `{c['license']}` |")
+        lines.append("")
+    if diff.version_changes:
+        lines.extend(["### Version Changes", "", "| Component | Ecosystem | Before | After |", "| :--- | :--- | :---: | :---: |"])
+        for vc in diff.version_changes[:30]:
+            lines.append(f"| `{vc['name']}` | {vc['ecosystem']} | `{vc['before_version']}` | `{vc['after_version']}` |")
+        lines.append("")
+    if diff.removed_components:
+        lines.extend(["### Removed Components", "", "| Component | Ecosystem | Version | License |", "| :--- | :--- | :---: | :---: |"])
+        for c in diff.removed_components[:30]:
             lines.append(f"| `{c['name']}` | {c['ecosystem']} | `{c['version']}` | `{c['license']}` |")
         lines.append("")
     return "\n".join(lines)

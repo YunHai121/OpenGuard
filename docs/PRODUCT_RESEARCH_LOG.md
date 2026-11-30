@@ -1497,3 +1497,20 @@
 - 新增 `tests/test_v96_sarif_security_severity_and_fingerprints.py`（1 项回归测试），全量单测增至 **255 / 255 通过**（112.376s）；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #89 — CycloneDX SBOM 差异报告与多评分严重度聚合完善（2026-11-30）
+
+### 对标产品与可取之处
+- **GitHub Dependency Review / Interlynk sbomqs**（PR 级 SBOM 变更审查与多源评分聚合）：当 CycloneDX 漏洞携带多条 `ratings`（如 CVSSv3 + CVSSv31）时，需取最高严重度而非首项；Markdown 差异报告除新增组件外，还应直观呈现版本升降级表与移除组件表。
+
+### 核心修复与优化
+1. **SBOM 差异比对与 Markdown 报告增强（`openguard/sbom_tools.py`）**：
+   - 优化 `diff_cyclonedx_sboms()` 从多条 `ratings` 中选取最高严重度等级；
+   - 在 `render_sbom_diff_markdown()` 中新增 `### Version Changes` 与 `### Removed Components` 明细表（各限 30 行）。
+
+### 验证结果
+- 新增 `tests/test_v97_sbom_diff_tables_and_ratings.py`（1 项回归测试），全量单测增至 **256 / 256 通过**（112.285s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
