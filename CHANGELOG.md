@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 SPDX 规范 / FOSSA / Trivy 修复许可证归一化误判与 Poetry 项目许可证识别（Round #82）**：
+  - 修复 `license_analyzer.normalize_spdx_id()` 使用 `"MIT" in upper` 导致 `"Limited"` 等无关文本误判为 `MIT` 的缺陷（改为词边界 `\bMIT\b` / `\bBSD\b`），并补充 `Unlicense`、`CC0-1.0`、`0BSD`、`BSL-1.0` 归一化；
+  - 增强 `LicenseAnalyzer.detect_project_license()` 支持 `[tool.poetry].license` 及 `package.json` 字典型 `license.type` 字段提取。
 - **对标 Cppcheck / Flawfinder / Rust Clippy 增强 C/C++ 与 Rust SAST 规则（Round #81）**：
   - 在 `CodeSecurityScanner._scan_cpp_patterns()` 新增 `OG-SAST-CPP-003`（`CWE-134`，`printf`/`fprintf`/`syslog` 非常量格式化字符串注入）；
   - 在 `CodeSecurityScanner._scan_rust_patterns()` 新增 `OG-SAST-RS-004`（`CWE-295`，`danger_accept_invalid_certs`/`danger_accept_invalid_hostnames(true)` 禁用 TLS 校验），并扩展 `OG-SAST-RS-003` 支持 `unsafe fn` 与 `/// # Safety` 标准 Rustdoc 豁免识别。

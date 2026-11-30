@@ -308,6 +308,14 @@ def normalize_spdx_id(raw: str) -> str:
     and_parts = _split_spdx_op(s, "AND")
     if and_parts:
         return " AND ".join(normalize_spdx_id(p) for p in and_parts)
+    if "UNLICENSE" in upper:
+        return "Unlicense"
+    if "CC0" in upper:
+        return "CC0-1.0"
+    if "0BSD" in upper or "ZERO-CLAUSE BSD" in upper:
+        return "0BSD"
+    if "BOOST" in upper or "BSL-1.0" in upper:
+        return "BSL-1.0"
     if "MULAN" in upper and "2" in upper:
         return "MulanPSL-2.0"
     if "AGPL" in upper or "AFFERO GENERAL PUBLIC LICENSE" in upper:
@@ -326,9 +334,9 @@ def normalize_spdx_id(raw: str) -> str:
         return "BSD-3-Clause"
     if "BSD-2" in upper or "2-CLAUSE" in upper:
         return "BSD-2-Clause"
-    if "BSD" in upper:
+    if re.search(r"\bBSD\b", upper):
         return "BSD-3-Clause"
-    if "MIT" in upper:
+    if re.search(r"\bMIT\b", upper):
         return "MIT"
     if "MPL" in upper and "2" in upper:
         return "MPL-2.0"
@@ -375,8 +383,11 @@ class LicenseAnalyzer:
         if pkg_json.is_file():
             try:
                 data = json.loads(pkg_json.read_text(encoding="utf-8", errors="replace"))
-                if data.get("license"):
-                    return normalize_spdx_id(str(data["license"]))
+                lic = data.get("license")
+                if isinstance(lic, dict):
+                    lic = lic.get("type") or lic.get("name")
+                if lic:
+                    return normalize_spdx_id(str(lic))
             except Exception:
                 pass
 
@@ -390,6 +401,9 @@ class LicenseAnalyzer:
                     return normalize_spdx_id(str(lic["text"]))
                 if isinstance(lic, str):
                     return normalize_spdx_id(lic)
+                poetry_lic = data.get("tool", {}).get("poetry", {}).get("license")
+                if isinstance(poetry_lic, str) and poetry_lic.strip():
+                    return normalize_spdx_id(poetry_lic)
             except Exception:
                 pass
 

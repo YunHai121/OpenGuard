@@ -1372,3 +1372,20 @@
 - 新增 `tests/test_v89_sast_cpp_rust_cppcheck_clippy.py`（2 项回归测试），全量单测增至 **242 / 242 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #82 — 2026-11-30 15:33–15:38
+
+### 对标产品与可取之处
+- **SPDX Specification / FOSSA / Trivy**（高精度许可证标识符归一化与多工具清单识别）：避免 `"MIT"` / `"BSD"` 子串匹配误伤 `"Limited"` 等无关描述文本，覆盖 `Unlicense`、`CC0-1.0`、`0BSD`、`BSL-1.0`（Boost），并支持 Poetry `[tool.poetry].license` 与 `package.json` 字典型 `license.type` 项目许可证识别。
+
+### 核心修复与优化
+1. **许可证归一化误判修复与 Poetry 项目许可证识别（`openguard/scanners/license_analyzer.py`）**：
+   - 将 `normalize_spdx_id()` 的 `"MIT"`/`"BSD"` 子串判断修复为词边界 `\bMIT\b`/`\bBSD\b`，并补充 `Unlicense`、`CC0-1.0`、`0BSD`、`BSL-1.0` 归一化；
+   - 在 `LicenseAnalyzer.detect_project_license()` 补充 `[tool.poetry].license` 与 `package.json` `license.type` 提取。
+
+### 验证结果
+- 新增 `tests/test_v90_license_spdx_poetry_unlicense.py`（2 项回归测试），全量单测增至 **244 / 244 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
