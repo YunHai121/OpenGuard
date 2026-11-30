@@ -13,6 +13,7 @@ Provides:
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -49,13 +50,17 @@ class SBOMQualityReport:
 def _extract_comp_license(comp: Dict[str, Any]) -> str:
     lics = comp.get("licenses") or []
     if isinstance(lics, list) and lics:
-        first = lics[0]
-        if isinstance(first, dict):
-            lic_obj = first.get("license") or {}
-            if isinstance(lic_obj, dict):
-                return str(lic_obj.get("id") or lic_obj.get("name") or "UNKNOWN")
-            if first.get("expression"):
-                return str(first["expression"])
+        extracted: List[str] = []
+        for entry in lics:
+            if not isinstance(entry, dict):
+                continue
+            lic_obj = entry.get("license") or {}
+            if isinstance(lic_obj, dict) and (lic_obj.get("id") or lic_obj.get("name")):
+                extracted.append(str(lic_obj.get("id") or lic_obj.get("name")))
+            elif entry.get("expression"):
+                extracted.append(str(entry["expression"]))
+        if extracted:
+            return " AND ".join(extracted)
     return "UNKNOWN"
 
 
@@ -70,8 +75,15 @@ def _extract_comp_ecosystem(comp: Dict[str, Any]) -> str:
 
 
 def _is_copyleft(lic: str) -> bool:
-    up = lic.upper()
-    return any(m in up for m in COPYLEFT_MARKERS)
+    up = lic.upper().strip()
+    if not up or up == "UNKNOWN":
+        return False
+    # For disjunctive dual-licenses (e.g. "MIT OR GPL-3.0-only"), only treat as copyleft
+    # if every OR-branch is copyleft.
+    branches = [b.strip() for b in re.split(r"\s+OR\s+", up) if b.strip()]
+    if not branches:
+        return False
+    return all(any(m in b for m in COPYLEFT_MARKERS) for b in branches)
 
 
 def load_cyclonedx_json(path: Path) -> Dict[str, Any]:
@@ -179,7 +191,8 @@ def render_sbom_diff_markdown(diff: SBOMDiffResult) -> str:
     if diff.new_vulnerabilities:
         lines.extend(["### Newly Introduced Vulnerabilities", "", "| CVE / ID | Severity | Component Ref | Summary |", "| :--- | :---: | :--- | :--- |"])
         for v in diff.new_vulnerabilities:
-            lines.append(f"| `{v['id']}` | **{v['severity']}** | `{v['ref']}` | {v['description'][:120]} |")
+            desc = str(v.get("description") or "").replace("\r", " ").replace("\n", " ").replace("|", "\\|")[:120]
+            lines.append(f"| `{v['id']}` | **{v['severity']}** | `{v['ref']}` | {desc} |")
         lines.append("")
     if diff.license_drifts:
         lines.extend(["### License Drift Alerts", "", "| Component | Before | After | Copyleft Risk |", "| :--- | :---: | :---: | :---: |"])
@@ -210,7 +223,14 @@ def score_sbom_quality(sbom: Dict[str, Any]) -> SBOMQualityReport:
     checks.append({"id": "NTIA-1", "name": "CycloneDX Spec & Serial Number", "score": 1.5 if spec_ok else 0.0, "max": 1.5, "passed": spec_ok})
 
     # 2. Author / Tool & Timestamp (1.5 pts)
-    meta_ok = bool(meta.get("timestamp")) and bool(meta.get("tools"))
+    tools = meta.get("tools")
+    has_tools = False
+    if isinstance(tools, list):
+        has_tools = len(tools) > 0
+    elif isinstance(tools, dict):
+        has_tools = bool(tools.get("components") or tools.get("services"))
+    has_authors = isinstance(meta.get("authors"), list) and len(meta["authors"]) > 0
+    meta_ok = bool(meta.get("timestamp")) and (has_tools or has_authors)
     checks.append({"id": "NTIA-2", "name": "Author Tool & ISO-8601 Timestamp", "score": 1.5 if meta_ok else 0.0, "max": 1.5, "passed": meta_ok})
 
     # 3. Component names & explicit versions (2.0 pts)

@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Interlynk sbomqs / Trivy 优化 CycloneDX SBOM 质量评分与漂移对比（Round #69）**：
+  - 修复 `sbom_tools._is_copyleft()` 将 `MIT OR GPL-3.0-only` 双许可误判为强传染性 Copyleft 漂移的缺陷，并支持聚合组件多条 `licenses` 声明；
+  - 增强 `score_sbom_quality()` `NTIA-2` 校验（识别 CycloneDX 1.5 `tools.components/services` 空对象与 `authors`），并对 `render_sbom_diff_markdown()` 漏洞描述中的换行与 `|` 进行安全转义。
 - **对标 OpenSSF Scorecard 对齐工程治理体检与多语言测试识别（Round #68）**：
   - 在 `GovernanceChecker.check_repository()` 扩展识别 `.gitlab/SECURITY.md`、`docs/SECURITY.md`、`.gitlab/CONTRIBUTING.md`、`docs/CONTRIBUTING.md`；
   - 扩展 `OG-GOV-008` 识别 Go（`*_test.go`）与 TS/React（`*.test.ts`/`*.spec.js`/`*.test.tsx`/`*.spec.tsx`）测试文件，并修复空 `.github/workflows/` 目录误判为已配置 CI（`OG-GOV-009`）的缺陷。

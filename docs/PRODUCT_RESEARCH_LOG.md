@@ -1153,3 +1153,20 @@
 - 新增 `tests/test_v76_governance_scorecard_alignment.py`（1 项回归测试），全量单测增至 **214 / 214 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #69 — 2026-11-30 11:13–11:19
+
+### 对标产品与可取之处
+- **Interlynk sbomqs / Trivy**（CycloneDX 1.5+ SBOM 质量评分与漂移对比）：兼容 CycloneDX 1.5 `metadata.tools.components/services` 对象结构并校验非空，聚合组件多条 `licenses` 声明，并对 `MIT OR GPL-3.0-only` 析取双许可精准区分真实 Copyleft 风险与安全可选分支。
+
+### 核心修复与优化
+1. **CycloneDX SBOM 质量评分与漂移对比优化（`openguard/sbom_tools.py`）**：
+   - 修复 `_is_copyleft()` 对 `MIT OR GPL-3.0-only` 双许可的误报，并增强 `_extract_comp_license()` 聚合组件多条 `licenses` 声明；
+   - 增强 `score_sbom_quality()` `NTIA-2` 校验（识别 CycloneDX 1.5 `tools.components/services` 空对象与 `authors`），并对 `render_sbom_diff_markdown()` 漏洞描述中的换行与 `|` 进行安全转义。
+
+### 验证结果
+- 新增 `tests/test_v77_sbom_tools_sbomqs_alignment.py`（2 项回归测试），全量单测增至 **216 / 216 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
