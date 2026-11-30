@@ -1584,3 +1584,23 @@
 - 新增 `tests/test_v101_compliance_unknown_critical_and_vex.py`（1 项回归测试），全量单测增至 **262 / 262 通过**（112.837s）；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #94 — Monorepo 子目录增量扫描修复与 Web 本地目录/文件选择器（2026-11-30）
+
+### 对标产品与可取之处
+- **Semgrep / Gitleaks**（Monorepo 子目录精准增量扫描）：在子目录运行 `--diff` 或 `--staged` 时，`git diff` 必须附带 `--relative` 使输出路径与子目录相对路径对齐，避免全量漏报。
+- **现代桌面/Web 安全工作台交互**：用户无需手动输入长路径，应支持一键可视化浏览本地目录/文件（并高亮识别 Git/PyPI/npm/Go/Cargo 项目仓）及调用系统原生文件选择对话框。
+
+### 核心修复与优化
+1. **Monorepo 子目录增量扫描修复（`openguard/baseline.py`）**：
+   - `get_git_diff_added_lines()` 补充 `--relative` 参数并拦截含空白或控制字符的 `base_ref`。
+2. **Web 本地目录/文件可视化选择器（`openguard/web/app.py` & `openguard/web/static/*`）**：
+   - 新增 `GET /api/fs/list` 与 `POST /api/fs/dialog`（子进程 `tkinter.filedialog` 原生弹窗 + 无桌面降级）；
+   - 前端输入栏新增 `选择目录/文件` 按钮与可视化弹窗，支持盘符/主目录快捷跳转、目录过滤与一键选定。
+
+### 验证结果
+- 新增 `tests/test_v102_baseline_monorepo_relative_diff.py`（2 项）与 `tests/test_v103_web_fs_picker.py`（2 项），全量单测增至 **266 / 266 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

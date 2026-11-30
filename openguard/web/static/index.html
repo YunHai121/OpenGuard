@@ -88,6 +88,7 @@
         <div class="input-group">
           <svg class="ico-sm muted-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2 -2v-10"/><path d="M3 7l9 6l9 -6"/><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2"/></svg>
           <input id="scan-target" type="text" class="repo-input mono" placeholder="输入本地项目路径（如 E:\path\to\repo）或远程 Git URL..." />
+          <button id="btn-browse-local" type="button" class="btn-browse-inline" title="可视化浏览并选择本地项目目录或文件">选择目录/文件</button>
         </div>
         <input id="opt-license" type="text" class="input-compact mono" placeholder="覆盖主许可证 (如 MIT)" />
         <label class="toggle-chk"><input type="checkbox" id="opt-git-history" /> <span>Git 历史回溯</span></label>
@@ -334,6 +335,37 @@
         <kbd>ESC</kbd>
       </div>
       <div id="cmdk-results" class="cmdk-results"></div>
+    </div>
+  </div>
+
+  <!-- Local Directory / File Picker Modal -->
+  <div id="fs-picker-backdrop" class="cmdk-backdrop hidden" role="dialog" aria-modal="true" aria-label="选择本地项目目录或文件">
+    <div class="fs-modal">
+      <div class="fs-header">
+        <div>
+          <div class="fs-title">选择本地项目目录或文件</div>
+          <div class="muted-xs">点击文件夹进入，或直接选定任意项目目录 / 单文件作为审计目标</div>
+        </div>
+        <div class="fs-header-actions">
+          <button id="btn-native-dir" type="button" class="btn-secondary btn-sm">系统选文件夹</button>
+          <button id="btn-native-file" type="button" class="btn-secondary btn-sm">系统选文件</button>
+          <button id="btn-fs-close" type="button" class="btn-ghost btn-sm" aria-label="关闭">✕</button>
+        </div>
+      </div>
+      <div id="fs-roots" class="fs-roots"></div>
+      <div class="fs-nav-row">
+        <button id="btn-fs-up" type="button" class="btn-secondary btn-sm">↑ 上级目录</button>
+        <div id="fs-current-path" class="fs-current-path mono"></div>
+      </div>
+      <div class="fs-filter-row">
+        <input id="fs-filter" type="text" class="fs-filter-input" placeholder="过滤当前目录名称..." />
+      </div>
+      <div id="fs-status" class="muted-xs fs-status hidden"></div>
+      <div id="fs-list" class="fs-list"></div>
+      <div class="fs-footer">
+        <button id="btn-fs-cancel" type="button" class="btn-ghost">取消</button>
+        <button id="btn-fs-select-current" type="button" class="btn-primary">选定当前目录</button>
+      </div>
     </div>
   </div>
 

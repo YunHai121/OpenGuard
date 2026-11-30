@@ -5,6 +5,13 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **Web 工作台新增本地目录/文件可视化选择器与系统原生选择弹窗（Round #94 增强）**：
+  - `openguard/web/app.py`：新增 `GET /api/fs/list`（目录/文件浏览、盘符与主目录快捷跳转、`is_repo` 项目仓自动标识）与 `POST /api/fs/dialog`（子进程调用 `tkinter.filedialog` 拉起系统原生文件夹/文件选择弹窗，无桌面环境优雅降级）。
+  - `openguard/web/static/index.html`、`styles.css`、`app.js`：在扫描输入栏内新增 `选择目录/文件` 按钮与可视化目录/文件选择弹窗（支持实时过滤、上级跳转、一键选定当前目录及系统原生弹窗），无需用户手输长路径。
+  - 新增回归测试 `tests/test_v103_web_fs_picker.py`（2 个测试用例）。
+- **对标 Semgrep / Gitleaks 修复 Monorepo 子目录增量扫描（`--diff` / `--staged`）路径错位漏洞（Round #94）**：
+  - `openguard/baseline.py`：在 `get_git_diff_added_lines()` 的 `git diff` 命令中补充 `--relative` 参数，修复对 Monorepo 子目录执行 `--diff` / `--staged` 时 `git diff` 返回仓库根路径导致与子目录相对路径不匹配、从而静默漏报新增风险的缺陷；同时拦截含空白或控制字符的非法 `base_ref`。
+  - 新增回归测试 `tests/test_v102_baseline_monorepo_relative_diff.py`（2 个测试用例）。
 - **对标 EU CRA / NIST SSDF / OWASP SCVS 加固合规门禁对未知可达性严重漏洞的阻断与 VEX 统计（Round #93）**：
   - `openguard/compliance.py`：修复跨语言项目（如 Go/Rust/Java）中 `reachability_level="unknown"` 且非 `P0`/`KEV` 的 `CRITICAL` 级 CVE 意外绕过 `OG-CMP-02` 门禁的漏洞（仅 `unreachable` 可豁免）；在 `vex_summary` 中补充 `in_triage_unknown` 计数使 VEX 四分桶之和严格等于 `total_cves`；在 `render_compliance_markdown()` 中对证据列 `|` 与换行进行转义防止表格错位。
   - 新增回归测试 `tests/test_v101_compliance_unknown_critical_and_vex.py`（1 个测试用例）。

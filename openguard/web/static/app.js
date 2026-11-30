@@ -1108,7 +1108,162 @@ document.addEventListener('keydown', (e) => {
     else closeCmdk();
   } else if (e.key === 'Escape') {
     closeCmdk();
+    closeFsPicker();
   }
 });
+
+// ---- Local Directory & File Picker ----
+const fsState = {
+  currentPath: '',
+  parentPath: null,
+  entries: [],
+};
+
+function closeFsPicker() {
+  const bd = $('fs-picker-backdrop');
+  if (bd) bd.classList.add('hidden');
+}
+
+function setFsStatus(msg) {
+  const el = $('fs-status');
+  if (!el) return;
+  if (msg) {
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  } else {
+    el.textContent = '';
+    el.classList.add('hidden');
+  }
+}
+
+function selectTargetPath(p) {
+  if (!p) return;
+  $('scan-target').value = p;
+  closeFsPicker();
+}
+
+function renderFsEntries() {
+  const q = ($('fs-filter')?.value || '').trim().toLowerCase();
+  const filtered = fsState.entries.filter((e) => !q || e.name.toLowerCase().includes(q));
+  if (!filtered.length) {
+    mountEscapedHtml($('fs-list'), '<div class="muted pad-lg">当前目录无匹配项。</div>');
+    return;
+  }
+  const html = filtered
+    .map(
+      (e, idx) => `
+      <div class="fs-row">
+        <div class="fs-row-main" data-fs-open="${idx}">
+          <span>${e.is_dir ? '📁' : '📄'}</span>
+          <span class="fs-row-name mono">${esc(e.name)}</span>
+          ${e.is_repo ? '<span class="fs-repo-pill">项目仓库</span>' : ''}
+        </div>
+        <button type="button" class="btn-secondary btn-sm" data-fs-pick="${idx}">选择</button>
+      </div>`
+    )
+    .join('');
+  mountEscapedHtml($('fs-list'), html);
+  $('fs-list').querySelectorAll('[data-fs-open]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const item = filtered[Number(el.getAttribute('data-fs-open'))];
+      if (!item) return;
+      if (item.is_dir) loadFsDir(item.path);
+      else selectTargetPath(item.path);
+    });
+  });
+  $('fs-list').querySelectorAll('[data-fs-pick]').forEach((el) => {
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const item = filtered[Number(el.getAttribute('data-fs-pick'))];
+      if (item) selectTargetPath(item.path);
+    });
+  });
+}
+
+async function loadFsDir(path) {
+  setFsStatus('加载目录中...');
+  try {
+    const qs = path ? `?path=${encodeURIComponent(path)}` : '';
+    const res = await fetch(`/api/fs/list${qs}`);
+    const data = await res.json();
+    if (!res.ok) {
+      setFsStatus(data.detail || '读取目录失败');
+      return;
+    }
+    setFsStatus('');
+    fsState.currentPath = data.current_path;
+    fsState.parentPath = data.parent_path;
+    fsState.entries = data.entries || [];
+    $('fs-current-path').textContent = fsState.currentPath;
+    $('btn-fs-up').disabled = !fsState.parentPath;
+    if ($('fs-filter')) $('fs-filter').value = '';
+
+    const rootsHtml = (data.roots || [])
+      .map((r, idx) => `<button type="button" class="fs-root-pill" data-root-idx="${idx}">${esc(r.label)}</button>`)
+      .join('');
+    mountEscapedHtml($('fs-roots'), rootsHtml);
+    $('fs-roots').querySelectorAll('[data-root-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const r = data.roots[Number(btn.getAttribute('data-root-idx'))];
+        if (r) loadFsDir(r.path);
+      });
+    });
+
+    renderFsEntries();
+  } catch (err) {
+    setFsStatus(`目录加载失败: ${err.message || err}`);
+  }
+}
+
+async function triggerNativeDialog(mode) {
+  setFsStatus('正在打开系统文件选择对话框...');
+  try {
+    const res = await fetch('/api/fs/dialog', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode, initial_dir: fsState.currentPath || $('scan-target').value.trim() || null }),
+    });
+    const data = await res.json();
+    if (!data.supported) {
+      setFsStatus(`当前环境不支持系统原生弹窗（${data.reason || '无桌面环境'}），请直接在下方列表浏览选择。`);
+      return;
+    }
+    if (data.selected) {
+      setFsStatus('');
+      selectTargetPath(data.selected);
+    } else {
+      setFsStatus('已取消选择。');
+    }
+  } catch (err) {
+    setFsStatus(`弹窗调用失败: ${err.message || err}`);
+  }
+}
+
+if ($('btn-browse-local')) {
+  $('btn-browse-local').addEventListener('click', () => {
+    $('fs-picker-backdrop').classList.remove('hidden');
+    const cur = ($('scan-target').value || '').trim();
+    const seed = cur && !/^https?:\/\//i.test(cur) ? cur : '';
+    loadFsDir(seed);
+  });
+}
+if ($('btn-fs-close')) $('btn-fs-close').addEventListener('click', closeFsPicker);
+if ($('btn-fs-cancel')) $('btn-fs-cancel').addEventListener('click', closeFsPicker);
+if ($('fs-picker-backdrop')) {
+  $('fs-picker-backdrop').addEventListener('click', (e) => {
+    if (e.target === $('fs-picker-backdrop')) closeFsPicker();
+  });
+}
+if ($('btn-fs-up')) {
+  $('btn-fs-up').addEventListener('click', () => {
+    if (fsState.parentPath) loadFsDir(fsState.parentPath);
+  });
+}
+if ($('btn-fs-select-current')) {
+  $('btn-fs-select-current').addEventListener('click', () => selectTargetPath(fsState.currentPath));
+}
+if ($('fs-filter')) $('fs-filter').addEventListener('input', renderFsEntries);
+if ($('btn-native-dir')) $('btn-native-dir').addEventListener('click', () => triggerNativeDialog('dir'));
+if ($('btn-native-file')) $('btn-native-file').addEventListener('click', () => triggerNativeDialog('file'));
 
 initApp();

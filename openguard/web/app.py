@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -59,6 +62,11 @@ class TriageIgnoreRequest(BaseModel):
     file_path: str
     line_number: int = 1
     mode: str = "inline"  # "inline" | "ignorefile"
+
+
+class FsDialogRequest(BaseModel):
+    mode: str = "dir"  # "dir" | "file"
+    initial_dir: Optional[str] = None
 
 
 def create_app(db_path: Optional[Path] = None) -> FastAPI:
@@ -450,6 +458,111 @@ def create_app(db_path: Optional[Path] = None) -> FastAPI:
                 headers={"Content-Disposition": f'attachment; filename="{safe_id}.json"'},
             )
         raise HTTPException(status_code=400, detail=f"不支持的导出格式: {fmt}")
+
+    @fastapi_app.get("/api/fs/list")
+    def fs_list(path: Optional[str] = None) -> Dict[str, Any]:
+        """List local directories and files for the Web target picker."""
+        target = Path(path).expanduser() if (path and path.strip()) else Path.cwd()
+        try:
+            resolved = target.resolve()
+        except OSError as exc:
+            raise HTTPException(status_code=400, detail=f"无效路径: {exc}") from exc
+        if resolved.is_file():
+            resolved = resolved.parent
+        if not resolved.is_dir():
+            raise HTTPException(status_code=404, detail=f"目录不存在: {resolved}")
+
+        roots: List[Dict[str, str]] = [
+            {"label": "当前工作目录", "path": str(Path.cwd().resolve())},
+            {"label": "用户主目录", "path": str(Path.home().resolve())},
+        ]
+        if os.name == "nt":
+            for code in range(ord("A"), ord("Z") + 1):
+                drive = f"{chr(code)}:\\"
+                if os.path.isdir(drive):
+                    roots.append({"label": f"{chr(code)}:", "path": drive})
+        else:
+            roots.append({"label": "/", "path": "/"})
+
+        repo_markers = (".git", "pyproject.toml", "package.json", "go.mod", "Cargo.toml")
+        entries: List[Dict[str, Any]] = []
+        try:
+            items = list(resolved.iterdir())
+        except OSError as exc:
+            raise HTTPException(status_code=403, detail=f"无权读取目录: {exc}") from exc
+
+        for item in items:
+            try:
+                is_dir = item.is_dir()
+                is_repo = is_dir and any((item / mk).exists() for mk in repo_markers)
+                entries.append(
+                    {
+                        "name": item.name,
+                        "path": str(item),
+                        "is_dir": is_dir,
+                        "is_repo": is_repo,
+                    }
+                )
+            except OSError:
+                continue
+
+        entries.sort(key=lambda e: (not e["is_dir"], e["name"].lower()))
+        parent_path = str(resolved.parent) if resolved.parent != resolved else None
+        return {
+            "current_path": str(resolved),
+            "parent_path": parent_path,
+            "roots": roots,
+            "entries": entries[:500],
+        }
+
+    @fastapi_app.post("/api/fs/dialog")
+    def fs_native_dialog(req: FsDialogRequest) -> Dict[str, Any]:
+        """Open a native OS folder/file chooser via a short-lived tkinter subprocess."""
+        init_dir = str(Path.cwd().resolve())
+        if req.initial_dir and req.initial_dir.strip():
+            cand = Path(req.initial_dir).expanduser()
+            if cand.is_file():
+                cand = cand.parent
+            if cand.is_dir():
+                init_dir = str(cand.resolve())
+
+        mode = "file" if req.mode == "file" else "dir"
+        script = (
+            "import json, sys, tkinter as tk\n"
+            "from tkinter import filedialog\n"
+            "root = tk.Tk()\n"
+            "root.withdraw()\n"
+            "try:\n"
+            "    root.attributes('-topmost', True)\n"
+            "except Exception:\n"
+            "    pass\n"
+            "mode, init_dir = sys.argv[1], sys.argv[2]\n"
+            "sel = filedialog.askopenfilename(initialdir=init_dir, title='选择待审计文件') if mode == 'file' "
+            "else filedialog.askdirectory(initialdir=init_dir, title='选择待审计项目目录')\n"
+            "root.destroy()\n"
+            "print(json.dumps({'selected': sel or ''}))\n"
+        )
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-c", script, mode, init_dir],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=120,
+            )
+            if proc.returncode != 0:
+                return {
+                    "supported": False,
+                    "selected": None,
+                    "cancelled": False,
+                    "reason": (proc.stderr or "GUI 弹窗不可用").strip()[:200],
+                }
+            payload = json.loads(proc.stdout.strip().splitlines()[-1])
+            sel = str(payload.get("selected") or "").strip()
+            return {"supported": True, "selected": sel or None, "cancelled": not bool(sel)}
+        except Exception as exc:
+            return {"supported": False, "selected": None, "cancelled": False, "reason": str(exc)[:200]}
 
     return fastapi_app
 

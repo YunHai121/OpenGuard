@@ -152,9 +152,9 @@ def get_git_diff_added_lines(
     base_ref: Optional[str] = None,
 ) -> Dict[str, Set[int]]:
     """Return `{posix_rel_path: {added_1based_line_numbers}}` from `git diff`."""
-    if base_ref and base_ref.startswith("-"):
+    if base_ref and (base_ref.startswith("-") or re.search(r"[\s\x00]", base_ref)):
         return {}
-    cmd = ["git", "-c", "core.quotepath=false", "-c", "diff.noprefix=false", "diff", "-U0", "--no-color"]
+    cmd = ["git", "-c", "core.quotepath=false", "-c", "diff.noprefix=false", "diff", "--relative", "-U0", "--no-color"]
     if staged:
         cmd.append("--cached")
     elif base_ref:
@@ -179,7 +179,7 @@ def get_git_diff_added_lines(
     if res.returncode != 0 and base_ref and not staged:
         try:
             res = subprocess.run(
-                ["git", "-c", "core.quotepath=false", "-c", "diff.noprefix=false", "diff", "-U0", "--no-color", base_ref],
+                ["git", "-c", "core.quotepath=false", "-c", "diff.noprefix=false", "diff", "--relative", "-U0", "--no-color", base_ref],
                 cwd=str(repo_root),
                 capture_output=True,
                 text=True,
