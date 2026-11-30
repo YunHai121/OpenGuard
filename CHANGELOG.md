@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Trivy / Semgrep / Zizmor 完善 SARIF 2.1.0 代码扫描元数据规范（Round #88）**：
+  - `openguard/reporters/sarif_sbom_reporter.py`：在 `render_sarif()` 中新增 `_sarif_security_severity()`（映射 `CRITICAL: 9.5` / `HIGH: 7.5` / `MEDIUM: 5.0` / `LOW: 2.5`）、`external/cwe/cwe-*` 标准化标签、`precision: "high"`、`rule.help` 修复建议、`results[].ruleIndex` 索引关联以及基于规则与位置生成的 `_sarif_fingerprint()`（`partialFingerprints.primaryLocationLineHash`），全面适配 GitHub Code Scanning 与 GitLab SAST 去重与严重度排序。
+  - 新增回归测试 `tests/test_v96_sarif_security_severity_and_fingerprints.py`（1 个测试用例）。
 - **对标 OSV-Scanner Guided Remediation / Renovate / Dependabot 优化依赖自动升级器边界与区间解析（Round #87）**：
   - `openguard/remediation/dep_remediator.py`：修复 `_upgrade_requirements_txt()` 中 `requests>=2.28.0,<3.0` 等带逗号上界约束时 `old_ver` 误吞 `,<3.0` 导致版本比较失真及上界丢失的缺陷；修复 `_upgrade_pyproject_toml()` 无法匹配带 `,` 上界或 `;` 环境标记依赖字符串的缺陷并完整保留后缀约束；`_upgrade_package_json()` 补充 `optionalDependencies` 与 `overrides` 升级支持。
   - 新增回归测试 `tests/test_v95_dep_remediator_bounds_and_markers.py`（2 个测试用例）。

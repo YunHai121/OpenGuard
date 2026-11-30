@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
 from typing import Any, Dict, List
 from uuid import uuid4
 
@@ -26,34 +27,75 @@ def _sarif_uri(raw: str, *, strip_line: bool = False) -> str:
     return val.replace("\\", "/")
 
 
+def _sarif_security_severity(sev: str) -> str:
+    mapping = {
+        Severity.CRITICAL.value: "9.5",
+        Severity.HIGH.value: "7.5",
+        Severity.MEDIUM.value: "5.0",
+        Severity.LOW.value: "2.5",
+    }
+    return mapping.get(sev, "1.0")
+
+
+def _sarif_fingerprint(rule_id: str, uri: str, line: int) -> str:
+    return hashlib.sha256(f"{rule_id}|{uri}|{line}".encode("utf-8")).hexdigest()[:32]
+
+
 def render_sarif(report: AuditReport) -> Dict[str, Any]:
     """Export findings in OASIS SARIF 2.1.0 format for IDE / GitLab / GitHub integration."""
     rules_map: Dict[str, Dict[str, Any]] = {}
+    rule_index_map: Dict[str, int] = {}
     results: List[Dict[str, Any]] = []
 
-    def add_rule(rule_id: str, name: str, short_desc: str, cwe: str = "") -> None:
+    def add_rule(
+        rule_id: str,
+        name: str,
+        short_desc: str,
+        cwe: str = "",
+        sev: str = Severity.MEDIUM.value,
+        help_text: str = "",
+    ) -> int:
         if rule_id not in rules_map:
-            rules_map[rule_id] = {
+            tags = ["security"]
+            if cwe:
+                tags.append(cwe)
+                if cwe.upper().startswith("CWE-"):
+                    tags.append(f"external/cwe/{cwe.lower()}")
+            rule_obj: Dict[str, Any] = {
                 "id": rule_id,
                 "name": name,
                 "shortDescription": {"text": short_desc[:200]},
-                "properties": {"tags": [cwe] if cwe else ["security"]},
+                "properties": {
+                    "tags": tags,
+                    "security-severity": _sarif_security_severity(sev),
+                    "precision": "high",
+                },
             }
+            if help_text:
+                rule_obj["help"] = {"text": help_text[:500]}
+            rule_index_map[rule_id] = len(rules_map)
+            rules_map[rule_id] = rule_obj
+        return rule_index_map[rule_id]
 
     for sec in [*report.secrets, *report.git_history_secrets]:
-        add_rule(sec.rule_id, sec.rule_name, sec.remediation or sec.rule_name, sec.cwe_id)
+        sev_str = str(sec.severity)
+        r_idx = add_rule(sec.rule_id, sec.rule_name, sec.remediation or sec.rule_name, sec.cwe_id, sev_str, sec.remediation)
+        uri = _sarif_uri(sec.file_path)
+        line = max(1, sec.line_number)
         results.append(
             {
                 "ruleId": sec.rule_id,
-                "level": _sarif_level(str(sec.severity)),
+                "ruleIndex": r_idx,
+                "level": _sarif_level(sev_str),
                 "message": {
                     "text": f"{sec.rule_name} ({sec.matched_masked}) detected; confidence={sec.confidence:.2f}, context={sec.ast_context}"
                 },
+                "partialFingerprints": {"primaryLocationLineHash": _sarif_fingerprint(sec.rule_id, uri, line)},
                 "locations": [
                     {
                         "physicalLocation": {
-                            "artifactLocation": {"uri": _sarif_uri(sec.file_path)},
-                            "region": {"startLine": max(1, sec.line_number), "startColumn": max(1, sec.column)},
+                            "artifactLocation": {"uri": uri},
+                            "region": {"startLine": line, "startColumn": max(1, sec.column)},
                         }
                     }
                 ],
@@ -61,17 +103,22 @@ def render_sarif(report: AuditReport) -> Dict[str, Any]:
         )
 
     for cs in report.code_security_findings:
-        add_rule(cs.rule_id, cs.rule_name, cs.description, cs.cwe_id)
+        sev_str = str(cs.severity)
+        r_idx = add_rule(cs.rule_id, cs.rule_name, cs.description, cs.cwe_id, sev_str, cs.remediation)
+        uri = _sarif_uri(cs.file_path)
+        line = max(1, cs.line_number)
         results.append(
             {
                 "ruleId": cs.rule_id,
-                "level": _sarif_level(str(cs.severity)),
+                "ruleIndex": r_idx,
+                "level": _sarif_level(sev_str),
                 "message": {"text": f"[{cs.cwe_id}] {cs.description}"},
+                "partialFingerprints": {"primaryLocationLineHash": _sarif_fingerprint(cs.rule_id, uri, line)},
                 "locations": [
                     {
                         "physicalLocation": {
-                            "artifactLocation": {"uri": _sarif_uri(cs.file_path)},
-                            "region": {"startLine": max(1, cs.line_number)},
+                            "artifactLocation": {"uri": uri},
+                            "region": {"startLine": line},
                         }
                     }
                 ],
@@ -79,7 +126,8 @@ def render_sarif(report: AuditReport) -> Dict[str, Any]:
         )
 
     for v in report.vulnerabilities:
-        add_rule(v.id, f"Dependency Vulnerability {v.id}", v.summary, "CWE-1104")
+        sev_str = str(v.severity)
+        r_idx = add_rule(v.id, f"Dependency Vulnerability {v.id}", v.summary, "CWE-1104", sev_str, v.remediation)
         uri = _sarif_uri(v.source_file) if v.source_file else (
             _sarif_uri(v.import_locations[0], strip_line=True) if v.import_locations else "dependencies"
         )
@@ -87,8 +135,10 @@ def render_sarif(report: AuditReport) -> Dict[str, Any]:
         results.append(
             {
                 "ruleId": v.id,
-                "level": _sarif_level(str(v.severity)),
+                "ruleIndex": r_idx,
+                "level": _sarif_level(sev_str),
                 "message": {"text": f"{v.component_name}@{v.component_version}: {v.summary}{reach_tag}"},
+                "partialFingerprints": {"primaryLocationLineHash": _sarif_fingerprint(v.id, uri, 1)},
                 "locations": [
                     {"physicalLocation": {"artifactLocation": {"uri": uri}, "region": {"startLine": 1}}}
                 ],
@@ -97,14 +147,17 @@ def render_sarif(report: AuditReport) -> Dict[str, Any]:
 
     for lc in report.license_conflicts:
         rid = f"OG-LIC-{lc.component_license}"
-        add_rule(rid, f"License Compatibility Alert ({lc.component_license})", lc.explanation, "compliance")
+        sev_str = str(lc.severity)
+        r_idx = add_rule(rid, f"License Compatibility Alert ({lc.component_license})", lc.explanation, "compliance", sev_str, lc.remediation)
         results.append(
             {
                 "ruleId": rid,
-                "level": _sarif_level(str(lc.severity)),
+                "ruleIndex": r_idx,
+                "level": _sarif_level(sev_str),
                 "message": {
                     "text": f"{lc.component_name} ({lc.component_license}) vs project ({lc.project_license}): {lc.explanation}"
                 },
+                "partialFingerprints": {"primaryLocationLineHash": _sarif_fingerprint(rid, "LICENSE", 1)},
                 "locations": [
                     {"physicalLocation": {"artifactLocation": {"uri": "LICENSE"}, "region": {"startLine": 1}}}
                 ],

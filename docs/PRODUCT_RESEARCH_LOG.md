@@ -1479,3 +1479,21 @@
 - 新增 `tests/test_v95_dep_remediator_bounds_and_markers.py`（2 项回归测试），全量单测增至 **254 / 254 通过**（111.845s）；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #88 — SARIF 2.1.0 代码扫描元数据与跨提交去重指纹完善（2026-11-30）
+
+### 对标产品与可取之处
+- **Trivy / Semgrep / Zizmor**（GitHub Code Scanning 与 GitLab SAST 原生 SARIF 2.1.0 集成）：规范的 SARIF 2.1.0 导出需在规则侧提供 `security-severity` 分值（`9.5`/`7.5`/`5.0`/`2.5`）、`external/cwe/cwe-*` 标签、`precision` 精度与 `help` 修复建议，并在结果侧附带 `ruleIndex` 与 `partialFingerprints.primaryLocationLineHash` 以支持跨提交去重。
+
+### 核心修复与优化
+1. **SARIF 2.1.0 导出规范升级（`openguard/reporters/sarif_sbom_reporter.py`）**：
+   - 新增 `_sarif_security_severity()` 与 `_sarif_fingerprint()`；
+   - `add_rule()` 返回 `ruleIndex`，自动注入 `security-severity`、`external/cwe/cwe-*`、`precision: "high"` 与 `help` 修复建议；
+   - 为全部四类结果（密钥/历史密钥、SAST/污点/IaC、依赖漏洞、许可证冲突）注入 `ruleIndex` 与 `partialFingerprints.primaryLocationLineHash`。
+
+### 验证结果
+- 新增 `tests/test_v96_sarif_security_severity_and_fingerprints.py`（1 项回归测试），全量单测增至 **255 / 255 通过**（112.376s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
