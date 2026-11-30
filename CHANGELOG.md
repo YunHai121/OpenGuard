@@ -5,6 +5,8 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Hadolint / Trivy 增强 Dockerfile 容器权限与端口暴露审计规则（Round #72）**：
+  - 在 `DockerfileScanner` 新增 `OG-DOCKER-007`（`RUN sudo` 最小权限违规，对标 Hadolint DL3004 / Trivy AVD-DS-0010）、`OG-DOCKER-008`（`chmod 777`/`a+rwx`/`o+w` 过度权限，对标 Trivy AVD-DS-0012 / Checkov）与 `OG-DOCKER-009`（`EXPOSE 22/23/3389` 高危管理端口暴露，对标 Hadolint DL3011 / Trivy AVD-DS-0006）。
 - **对标 Protect AI ModelScan / Trail of Bits Fickling 增强 ML 模型 `.npy`/`.npz` 扫描与反绕过检测（Round #71）**：
   - 在 `MLModelScanner` 新增纯标准库 NumPy `.npy`（v1/v2/v3 `|O` 对象数组）与 `.npz` 归档静态反序列化检测，扩展识别 `shutil`、`code`、`pdb`、`asyncio.subprocess`、`torch.load`、`torch.storage._load_from_bytes`、`joblib.load`、`keras.models.load_model` 等 ModelScan/Fickling 高危原语；
   - 修复 `_looks_like_pickle_stream()` 对协议 0 末尾追加超过 16 字节填充导致 `.` 判定失效的绕过缺陷，并补充协议 1 (`0x80 0x01`) 与 `i`（`INST`）起始识别。

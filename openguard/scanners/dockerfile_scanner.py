@@ -28,6 +28,9 @@ COPY_SECRET_FILE_RE = re.compile(
     re.I,
 )
 SAFE_ENV_TEMPLATE_RE = re.compile(r"\.env\.(?:example|sample|template|dist|test)\b", re.I)
+RUN_SUDO_RE = re.compile(r"^\s*RUN\b.*\bsudo\b", re.I)
+RUN_CHMOD_WORLD_RE = re.compile(r"^\s*RUN\b.*\bchmod\s+(?:-[A-Za-z]+\s+)*(?:0?777|a\+rwx|o\+w)\b", re.I)
+EXPOSE_RISKY_PORT_RE = re.compile(r"^\s*EXPOSE\s+.*\b(22|23|3389)(?:/(?:tcp|udp))?\b", re.I)
 
 
 class DockerfileScanner:
@@ -225,6 +228,56 @@ class DockerfileScanner:
                         snippet=stripped[:180],
                         description="Dockerfile 通过 `COPY`/`ADD` 将 `.env`、`.npmrc`/`.pypirc` 或私钥证书文件直接打包进镜像层，极易随镜像分发泄露凭据。",
                         remediation="将敏感文件加入 `.dockerignore`，并在构建期使用 BuildKit `--mount=type=secret` 或运行时挂载 Secret。",
+                    )
+                )
+
+            # 7. Hadolint DL3004 / Trivy AVD-DS-0010: sudo in RUN
+            if RUN_SUDO_RE.match(raw):
+                findings.append(
+                    CodeSecurityFinding(
+                        rule_id="OG-DOCKER-007",
+                        rule_name="Use of sudo in Dockerfile RUN Instruction",
+                        cwe_id="CWE-250",
+                        severity=Severity.MEDIUM,
+                        file_path=rel,
+                        line_number=idx,
+                        snippet=stripped[:180],
+                        description="Dockerfile 构建指令使用 `sudo`，在无 TTY 容器环境中行为不可预测且违背最小权限原则（对标 Hadolint DL3004 / Trivy）。",
+                        remediation="在构建阶段明确切换 `USER root` 执行必要安装后，再切换回非特权 `USER`。",
+                    )
+                )
+
+            # 8. Trivy AVD-DS-0012 / Checkov: world-writable chmod 777 / a+rwx
+            if RUN_CHMOD_WORLD_RE.match(raw):
+                findings.append(
+                    CodeSecurityFinding(
+                        rule_id="OG-DOCKER-008",
+                        rule_name="World-Writable File Permissions (chmod 777) in Dockerfile",
+                        cwe_id="CWE-732",
+                        severity=Severity.MEDIUM,
+                        file_path=rel,
+                        line_number=idx,
+                        snippet=stripped[:180],
+                        description="Dockerfile 使用 `chmod 777` 或 `a+rwx` 赋予任意用户可写权限，存在容器内本地提权与文件篡改风险（对标 Trivy / Checkov）。",
+                        remediation="按最小权限原则设置精确权限（如 `chmod 750` 或 `chmod 640`）并配合 `chown`。",
+                    )
+                )
+
+            # 9. Hadolint DL3011 / Trivy AVD-DS-0006: EXPOSE management ports (22/23/3389)
+            m_exp = EXPOSE_RISKY_PORT_RE.match(raw)
+            if m_exp:
+                port = m_exp.group(1)
+                findings.append(
+                    CodeSecurityFinding(
+                        rule_id="OG-DOCKER-009",
+                        rule_name=f"Risky Management Port {port} Exposed in Dockerfile",
+                        cwe_id="CWE-284",
+                        severity=Severity.MEDIUM,
+                        file_path=rel,
+                        line_number=idx,
+                        snippet=stripped[:180],
+                        description=f"Dockerfile 暴露高危远程管理端口 `{port}`（SSH/Telnet/RDP），扩大容器横向移动与暴力破解攻击面（对标 Hadolint / Trivy）。",
+                        remediation="移除管理端口暴露，改用 `docker exec` / `kubectl exec` 或受控跳板机访问容器。",
                     )
                 )
 

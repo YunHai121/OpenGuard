@@ -1204,3 +1204,19 @@
 - 新增 `tests/test_v79_ml_model_modelscan_npy_evasion.py`（4 项回归测试），全量单测增至 **222 / 222 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #72 — 2026-11-30 12:13–12:17
+
+### 对标产品与可取之处
+- **Hadolint / Trivy-Config / Checkov**（容器镜像构建最小权限与攻击面收敛）：在 `Dockerfile` 静态审计中拦截 `RUN sudo`（Hadolint DL3004 / Trivy AVD-DS-0010）、`chmod 777`/`a+rwx` 任意用户可写权限（Trivy AVD-DS-0012 / Checkov CKV_DOCKER_4）以及暴露 SSH/Telnet/RDP 管理端口 `22/23/3389`（Hadolint DL3011 / Trivy AVD-DS-0006）。
+
+### 核心修复与优化
+1. **Dockerfile 容器权限与端口暴露审计增强（`openguard/scanners/dockerfile_scanner.py`）**：
+   - 新增 `OG-DOCKER-007`（`RUN` 中使用 `sudo` 违规）、`OG-DOCKER-008`（`chmod 777`/`a+rwx`/`o+w` 过度权限）与 `OG-DOCKER-009`（`EXPOSE 22/23/3389` 高危远程管理端口暴露）。
+
+### 验证结果
+- 新增 `tests/test_v80_dockerfile_hadolint_trivy_rules.py`（2 项回归测试），全量单测增至 **224 / 224 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
