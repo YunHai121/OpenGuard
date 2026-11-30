@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Semgrep Taint / GitHub CodeQL 增强 Python AST 污点传播与代码注入/SSTI 检测（Round #73）**：
+  - 在 `PythonTaintAnalyzer` 新增元组/列表解包赋值逐元素污点传播（`_assign_target_taint`），补充 `flask.request.*` / `request.path_params` / `request.body` / `request.query` 污点源；
+  - 扩展 `OG-TAINT-PY-001` 支持 `execute(sql=...)` 关键字参数 SQLi、`OG-TAINT-PY-002` 支持 `asyncio.create_subprocess_shell()`，并新增 `OG-TAINT-PY-005`（`CWE-94`，`jinja2.Template`/`eval`/`exec` SSTI/代码注入数据流追踪）。
 - **对标 Hadolint / Trivy 增强 Dockerfile 容器权限与端口暴露审计规则（Round #72）**：
   - 在 `DockerfileScanner` 新增 `OG-DOCKER-007`（`RUN sudo` 最小权限违规，对标 Hadolint DL3004 / Trivy AVD-DS-0010）、`OG-DOCKER-008`（`chmod 777`/`a+rwx`/`o+w` 过度权限，对标 Trivy AVD-DS-0012 / Checkov）与 `OG-DOCKER-009`（`EXPOSE 22/23/3389` 高危管理端口暴露，对标 Hadolint DL3011 / Trivy AVD-DS-0006）。
 - **对标 Protect AI ModelScan / Trail of Bits Fickling 增强 ML 模型 `.npy`/`.npz` 扫描与反绕过检测（Round #71）**：

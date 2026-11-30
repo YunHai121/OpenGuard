@@ -1220,3 +1220,20 @@
 - 新增 `tests/test_v80_dockerfile_hadolint_trivy_rules.py`（2 项回归测试），全量单测增至 **224 / 224 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #73 — 2026-11-30 12:33–12:38
+
+### 对标产品与可取之处
+- **Semgrep Taint / GitHub CodeQL**（Python 过程内污点数据流追踪）：支持元组/列表解包赋值逐元素污点精确传播（不误伤同句安全常量），兼容 `flask.request.*` / `request.path_params` / `request.body` / `request.query`、关键字参数 `execute(sql=...)` 与 `asyncio.create_subprocess_shell()`，并覆盖 `jinja2.Template`/`eval`/`exec` SSTI/代码注入 Sink（`CWE-94`）。
+
+### 核心修复与优化
+1. **Python AST 污点传播与代码注入/SSTI 检测增强（`openguard/scanners/taint_analyzer.py`）**：
+   - 新增 `_assign_target_taint()` 支持元组/列表解包逐元素传播；
+   - 扩充 `TAINT_SOURCE_ATTR_ROOTS`/`TAINT_SOURCE_CALLS`、`OG-TAINT-PY-001` 关键字 SQL 参数、`OG-TAINT-PY-002` `asyncio.create_subprocess_shell`，并新增 `OG-TAINT-PY-005`（`CWE-94` 代码注入/SSTI）。
+
+### 验证结果
+- 新增 `tests/test_v81_python_taint_semgrep_codeql.py`（3 项回归测试），全量单测增至 **227 / 227 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

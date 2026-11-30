@@ -24,8 +24,17 @@ TAINT_SOURCE_ATTR_ROOTS = {
     "request.data",
     "request.files",
     "request.query_params",
+    "request.path_params",
+    "request.body",
+    "request.query",
     "request.get",
     "request.post",
+    "flask.request.args",
+    "flask.request.form",
+    "flask.request.json",
+    "flask.request.values",
+    "flask.request.headers",
+    "flask.request.cookies",
     "sys.argv",
 }
 
@@ -33,12 +42,18 @@ TAINT_SOURCE_CALLS = {
     "input",
     "request.get_json",
     "request.get_data",
+    "request.json",
+    "request.text",
+    "request.body",
     "request.args.get",
     "request.form.get",
     "request.values.get",
     "request.cookies.get",
     "request.headers.get",
     "request.query_params.get",
+    "flask.request.get_json",
+    "flask.request.args.get",
+    "flask.request.form.get",
 }
 
 # Sanitizers that neutralize string-based injection / traversal
@@ -83,6 +98,13 @@ CMD_SINKS = {
     "subprocess.call",
     "subprocess.check_call",
     "subprocess.check_output",
+    "asyncio.create_subprocess_shell",
+}
+
+CODE_SSTI_SINKS = {
+    "jinja2.template",
+    "eval",
+    "exec",
 }
 
 PATH_SINKS = {
@@ -198,6 +220,33 @@ def _expr_taint_origin(
     return None
 
 
+def _assign_target_taint(
+    target: ast.AST,
+    value: Optional[ast.AST],
+    local_taint: Dict[str, str],
+) -> None:
+    """Propagate or clear taint across single-variable and tuple/list unpacking assignments."""
+    if isinstance(target, ast.Name):
+        origin = _expr_taint_origin(value, local_taint)
+        if origin:
+            local_taint[target.id] = origin
+        else:
+            local_taint.pop(target.id, None)
+        return
+    if isinstance(target, (ast.Tuple, ast.List)):
+        if isinstance(value, (ast.Tuple, ast.List)) and len(target.elts) == len(value.elts):
+            for t_elt, v_elt in zip(target.elts, value.elts):
+                _assign_target_taint(t_elt, v_elt, local_taint)
+            return
+        origin = _expr_taint_origin(value, local_taint)
+        for elt in target.elts:
+            if isinstance(elt, ast.Name):
+                if origin:
+                    local_taint[elt.id] = origin
+                else:
+                    local_taint.pop(elt.id, None)
+
+
 class PythonTaintAnalyzer:
     """Lightweight intraprocedural Python AST taint tracker for SQLi, RCE, SSRF, and Path Traversal."""
 
@@ -243,13 +292,8 @@ class PythonTaintAnalyzer:
 
             # Handle assignments & annotated assignments
             if isinstance(stmt, ast.Assign):
-                origin = _expr_taint_origin(stmt.value, local_taint)
                 for target in stmt.targets:
-                    if isinstance(target, ast.Name):
-                        if origin:
-                            local_taint[target.id] = origin
-                        else:
-                            local_taint.pop(target.id, None)
+                    _assign_target_taint(target, stmt.value, local_taint)
             elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
                 origin = _expr_taint_origin(stmt.value, local_taint) if stmt.value else None
                 if origin:
@@ -305,8 +349,14 @@ class PythonTaintAnalyzer:
                 call_name = _resolve_name(node.func)
 
                 # 1. SQL Injection Sink: *.execute(tainted_query)
-                if (call_name.endswith(".execute") or call_name.endswith(".executemany")) and node.args:
-                    origin = _expr_taint_origin(node.args[0], tainted_vars)
+                if (call_name.endswith(".execute") or call_name.endswith(".executemany")) and (
+                    node.args or any(kw.arg in ("sql", "query", "statement") for kw in node.keywords)
+                ):
+                    sql_arg = node.args[0] if node.args else next(
+                        (kw.value for kw in node.keywords if kw.arg in ("sql", "query", "statement")),
+                        None,
+                    )
+                    origin = _expr_taint_origin(sql_arg, tainted_vars)
                     if origin and (ln, "CWE-89") not in seen:
                         seen.add((ln, "CWE-89"))
                         findings.append(
@@ -329,7 +379,7 @@ class PythonTaintAnalyzer:
                         (kw.value for kw in node.keywords if kw.arg == "args"),
                         None,
                     )
-                    is_shell = call_name in ("os.system", "os.popen") or any(
+                    is_shell = call_name in ("os.system", "os.popen", "asyncio.create_subprocess_shell") or any(
                         kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True
                         for kw in node.keywords
                     )
@@ -397,5 +447,28 @@ class PythonTaintAnalyzer:
                                 snippet=snip,
                                 description=f"污点追踪发现外部输入 `{origin}` 未经目录边界校验直接流入文件访问 `{call_name}()`，存在任意文件读写/目录穿越风险。",
                                 remediation="使用 `os.path.basename()` 剥离目录部分，并在 `Path.resolve()` 后强制校验 `candidate.is_relative_to(safe_root)`。",
+                            )
+                        )
+
+                # 5. Code Injection / SSTI Sink: jinja2.Template(tainted) / eval(tainted) / exec(tainted)
+                elif call_name in CODE_SSTI_SINKS and (node.args or any(kw.arg == "source" for kw in node.keywords)):
+                    src_arg = node.args[0] if node.args else next(
+                        (kw.value for kw in node.keywords if kw.arg == "source"),
+                        None,
+                    )
+                    origin = _expr_taint_origin(src_arg, tainted_vars)
+                    if origin and (ln, "CWE-94") not in seen:
+                        seen.add((ln, "CWE-94"))
+                        findings.append(
+                            CodeSecurityFinding(
+                                rule_id="OG-TAINT-PY-005",
+                                rule_name="Tainted Code Injection / SSTI via Dataflow Propagation",
+                                cwe_id="CWE-94",
+                                severity=Severity.CRITICAL,
+                                file_path=file_path,
+                                line_number=ln,
+                                snippet=snip,
+                                description=f"污点追踪发现外部输入 `{origin}` 流入代码执行或模板渲染入口 `{call_name}()`，存在远程代码执行 / SSTI 风险。",
+                                remediation="严禁将外部输入传入 `eval`/`exec` 或动态构造 Jinja2 模板，请改用安全模板文件与上下文传参渲染。",
                             )
                         )
