@@ -452,10 +452,19 @@ async function loadSbomQuality(scanId) {
   }
 }
 
+function formatScanDuration(ms) {
+  const val = Math.max(0, Number(ms) || 0);
+  if (val >= 1000) {
+    return `${(val / 1000).toFixed(2)} s (${val.toFixed(0)} ms)`;
+  }
+  return `${val.toFixed(0)} ms`;
+}
+
 function renderOverview(report) {
   const s = report.summary;
   const qg = s.quality_gate || { status: s.total_score >= 80 ? 'PASSED' : 'FAILED', conditions: [] };
   const isPass = qg.status === 'PASSED';
+  const durationLabel = formatScanDuration(s.scan_duration_ms);
 
   const condHtml = (qg.conditions || [])
     .map(
@@ -477,7 +486,7 @@ function renderOverview(report) {
         </span>
         <div>
           <strong>${esc(report.target_name)}</strong>
-          <span class="muted"> · 主许可证 <code>${esc(report.project_license)}</code> · 扫描 ${Number(s.files_scanned)} 文件 / ${Number(s.lines_scanned)} 行</span>
+          <span class="muted"> · 主许可证 <code>${esc(report.project_license)}</code> · 扫描 ${Number(s.files_scanned)} 文件 / ${Number(s.lines_scanned)} 行 · 本次扫描用时 <code id="qg-scan-duration">${esc(durationLabel)}</code></span>
         </div>
       </div>
       <div class="qg-score-box">
@@ -490,7 +499,7 @@ function renderOverview(report) {
   `
   );
 
-  $('scan-meta-mini').textContent = `${report.scan_id} · ${Number(s.scan_duration_ms).toFixed(0)} ms`;
+  $('scan-meta-mini').textContent = `${report.scan_id} · 用时 ${durationLabel}`;
 
   // Socket.dev-style segmented dimension bars
   mountEscapedHtml(
@@ -846,6 +855,7 @@ $('btn-run-scan').addEventListener('click', async () => {
   if (!target) return showStatus('请先输入待扫描的本地路径或远程仓库 URL。', true);
   const btn = $('btn-run-scan');
   btn.disabled = true;
+  const t0 = performance.now();
   showStatus('正在执行全维度安全、可达性与许可证审计...');
   try {
     const res = await fetch('/api/scan', {
@@ -860,8 +870,12 @@ $('btn-run-scan').addEventListener('click', async () => {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || '扫描请求失败');
-    hideStatus();
+    const e2eMs = performance.now() - t0;
+    const engineMs = Number(data.summary?.scan_duration_ms || e2eMs);
     renderReport(data);
+    showStatus(
+      `审计完成 · 本次扫描用时 ${formatScanDuration(engineMs)}（端到端 ${formatScanDuration(e2eMs)}）· 共扫描 ${Number(data.summary?.files_scanned || 0)} 文件 / ${Number(data.summary?.lines_scanned || 0)} 行`
+    );
   } catch (err) {
     showStatus(err.message, true);
   } finally {
