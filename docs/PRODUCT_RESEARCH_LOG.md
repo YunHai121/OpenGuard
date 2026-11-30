@@ -1287,3 +1287,20 @@
 - 新增 `tests/test_v84_gitleaks_pypi_grafana_postman.py`（1 项回归测试），全量单测增至 **233 / 233 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #77 — 2026-11-30 13:53–13:58
+
+### 对标产品与可取之处
+- **Zizmor / OpenSSF Scorecard**（CI/CD 供应链与执行器安全治理）：检测 `runs-on: self-hosted` 持久化自托管 Runner 暴露风险（防止外部 PR 接管宿主机与内网横向移动），扩展 GitHub Actions 表达式注入与构建日志 `secrets` 泄露模式覆盖。
+
+### 核心修复与优化
+1. **GitHub Actions 自托管 Runner 与表达式/密钥泄露检测增强（`openguard/scanners/ci_workflow_scanner.py`）**：
+   - 新增 `OG-CI-009`（检出 `runs-on: self-hosted` / `[self-hosted, ...]` 持久化执行器暴露风险）；
+   - 扩展 `OG-CI-004` 表达式注入覆盖 `review_comment.body`、`release.name/body/tag_name`、`pull_request.head.repo.full_name` 与 `workflow_run.head_repository.full_name`，并扩展 `OG-CI-008` 覆盖 `echo ${{ secrets.* }}` 与 `env | curl/wget/xxd`。
+
+### 验证结果
+- 新增 `tests/test_v85_ci_zizmor_self_hosted_and_injection.py`（1 项回归测试），全量单测增至 **234 / 234 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

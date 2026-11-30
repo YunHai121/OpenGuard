@@ -21,10 +21,11 @@ from openguard.models import CodeSecurityFinding, Severity
 ACTION_USES_RE = re.compile(r"^\s*-?\s*uses\s*:\s*['\"]?([^'\"#\s]+)['\"]?")
 SHA40_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 SCRIPT_INJECTION_RE = re.compile(
-    r"\$\{\{\s*github\.(?:event\.(?:(?:issue|pull_request|comment|discussion|review|head_commit|commits|pages)\."
+    r"\$\{\{\s*github\.(?:event\.(?:(?:issue|pull_request|comment|discussion|review|review_comment|head_commit|commits|pages)\."
     r"(?:title|body|name|message|email|label\.name|page_name)|"
-    r"pull_request\.head\.(?:ref|label)|"
-    r"workflow_run\.(?:head_branch|head_commit\.message)|"
+    r"release\.(?:name|body|tag_name)|"
+    r"pull_request\.head\.(?:ref|label|repo\.full_name)|"
+    r"workflow_run\.(?:head_branch|head_commit\.message|head_repository\.full_name)|"
     r"inputs\.[A-Za-z0-9_.\-]+)|head_ref)\s*\}\}"
 )
 PIPE_TO_SHELL_RE = re.compile(
@@ -36,9 +37,12 @@ PERMISSIONS_WRITE_ALL_RE = re.compile(r"^\s*permissions\s*:\s*write-all\b", re.I
 PRT_TRIGGER_RE = re.compile(r"\bpull_request_target\b")
 UNTRUSTED_PR_REF_RE = re.compile(r"github\.event\.pull_request\.head\.(?:sha|ref)")
 SECRET_LOG_DUMP_RE = re.compile(
-    r"(?:\$\{\{\s*toJSON\(\s*secrets\s*\)\s*\}\}|(?:printenv|\benv\b)\s*\|\s*base64)",
+    r"(?:\$\{\{\s*toJSON\(\s*secrets\s*\)\s*\}\}|"
+    r"(?:printenv|\benv\b)\s*\|\s*(?:base64|xxd|od|curl|wget)\b|"
+    r"\becho\s+['\"]?\$\{\{\s*secrets\.[A-Za-z0-9_]+\s*\}\})",
     re.I,
 )
+SELF_HOSTED_RUNNER_RE = re.compile(r"^\s*runs-on\s*:\s*(?:\[[^\]]*\bself-hosted\b|['\"]?self-hosted\b)", re.I)
 KNOWN_COMPROMISED_ACTIONS = {
     "tj-actions/changed-files": "CVE-2025-30066 (CISA KEV，2025年3月全版本可变标签被篡改窃取 CI Secrets)",
     "tj-actions/eslint-changed-files": "2025年3月 tj-actions 供应链关联投毒事件",
@@ -276,6 +280,22 @@ class CIWorkflowScanner:
                         snippet=stripped[:180],
                         description="CI 流水线直接下载远程脚本并管道执行（`curl | sh`），缺少完整性哈希校验，存在供应链投毒风险。",
                         remediation="先下载脚本到本地并校验预期 SHA256 摘要，或改用锁定版本的官方包管理器/镜像。",
+                    )
+                )
+
+            # Rule OG-CI-009: Self-hosted runner exposure (Zizmor self-hosted-runner)
+            if SELF_HOSTED_RUNNER_RE.match(raw):
+                findings.append(
+                    CodeSecurityFinding(
+                        rule_id="OG-CI-009",
+                        rule_name="Self-Hosted Runner Exposure in GitHub Actions",
+                        cwe_id="CWE-250",
+                        severity=Severity.HIGH,
+                        file_path=rel,
+                        line_number=idx,
+                        snippet=stripped[:180],
+                        description="工作流使用 `runs-on: self-hosted` 持久化自托管执行器，公共仓库或外部 PR 触发时可能导致宿主机接管与内网横向移动（对标 Zizmor）。",
+                        remediation="对外部 PR 仅使用 GitHub 托管临时容器 Runner（如 `ubuntu-latest`），严禁在公共/未受控触发器上调度 `self-hosted`。",
                     )
                 )
 

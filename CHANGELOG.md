@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Zizmor / OpenSSF Scorecard 增强 GitHub Actions 自托管 Runner 与表达式/密钥泄露检测（Round #77）**：
+  - 在 `CIWorkflowScanner` 新增 `OG-CI-009`（检出 `runs-on: self-hosted` 持久化执行器暴露风险，对标 Zizmor `self-hosted-runner`）；
+  - 扩展 `OG-CI-004` 表达式注入覆盖 `review_comment.body`、`release.name/body/tag_name`、`pull_request.head.repo.full_name` 与 `workflow_run.head_repository.full_name`，并扩展 `OG-CI-008` 覆盖 `echo ${{ secrets.* }}` 与 `env | curl/wget/xxd` 凭据外传。
 - **对标 Gitleaks / TruffleHog 新增包仓库与监控/API 平台高信号凭据规则（Round #76）**：
   - 在 `secret_rules.py` 新增 `OG-SEC-054`（PyPI API Token `pypi-AgE...`）、`OG-SEC-055`（Grafana Service Account Token `glsa_...`）与 `OG-SEC-056`（Postman API Key `PMAK-...`），内置密钥规则库扩充至 60 条。
 - **对标 Socket.dev / Datadog GuardDog 扩展 `yarn.lock`、`pnpm-lock.yaml` 锁文件投毒与 `setup.py` 原语检测（Round #75）**：
