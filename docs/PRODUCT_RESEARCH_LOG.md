@@ -1187,3 +1187,20 @@
 - 新增 `tests/test_v78_reachability_mts_aliases_reexport.py`（2 项回归测试），全量单测增至 **218 / 218 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #71 — 2026-11-30 11:54–11:59
+
+### 对标产品与可取之处
+- **Protect AI ModelScan / Trail of Bits Fickling**（ML 模型序列化供应链静态检测）：除 `.pkl`/`.pt`/`.pth` 外，NumPy `.npy`（含 `|O` 对象数组）与 `.npz` 归档在反序列化时同样会触发 Pickle VM 执行；同时攻击者常在协议 0 Pickle 流末尾追加填充字节绕过尾部 `.` 检测，或使用 `shutil`、`code`、`pdb`、`asyncio.subprocess`、`torch.storage._load_from_bytes`、`joblib.load`、`keras.models.load_model` 等冷门执行原语。
+
+### 核心修复与优化
+1. **ML 模型 `.npy`/`.npz` 扫描与反绕过检测（`openguard/scanners/ml_model_scanner.py`）**：
+   - 新增纯标准库 `_extract_npy_pickle_payload()` 解析 NumPy `.npy` v1/v2/v3 头部并提取 `|O` 对象数组 Pickle 载荷，将 `ML_MODEL_EXTS` 扩展至 `.npy` 与 `.npz`（ZIP 归档内 `.npy` 成员）；
+   - 修复 `_looks_like_pickle_stream()` 对协议 0 末尾追加超过 16 字节填充导致 `.` 判定失效的绕过缺陷，补充协议 1 (`0x80 0x01`) 与 `i`（`INST`）起始识别，并扩充 `DANGEROUS_MODULES` / `DANGEROUS_CALLABLES` 覆盖 `shutil`、`code`、`pdb`、`asyncio.subprocess`、`torch.load`、`torch.storage._load_from_bytes`、`joblib.load`、`keras.models.load_model` 等高危原语。
+
+### 验证结果
+- 新增 `tests/test_v79_ml_model_modelscan_npy_evasion.py`（4 项回归测试），全量单测增至 **222 / 222 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

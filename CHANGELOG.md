@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Protect AI ModelScan / Trail of Bits Fickling 增强 ML 模型 `.npy`/`.npz` 扫描与反绕过检测（Round #71）**：
+  - 在 `MLModelScanner` 新增纯标准库 NumPy `.npy`（v1/v2/v3 `|O` 对象数组）与 `.npz` 归档静态反序列化检测，扩展识别 `shutil`、`code`、`pdb`、`asyncio.subprocess`、`torch.load`、`torch.storage._load_from_bytes`、`joblib.load`、`keras.models.load_model` 等 ModelScan/Fickling 高危原语；
+  - 修复 `_looks_like_pickle_stream()` 对协议 0 末尾追加超过 16 字节填充导致 `.` 判定失效的绕过缺陷，并补充协议 1 (`0x80 0x01`) 与 `i`（`INST`）起始识别。
 - **对标 Socket.dev / Trivy / OSV-Scanner 增强 CVE 可达性分析覆盖与越界容错（Round #70）**：
   - 在 `ReachabilityAnalyzer` 补充 `.mts` / `.cts` 现代 TypeScript 扩展名及 `export ... from '...'` 重导出解析，扩充 `python-dateutil`、`pyopenssl`、`python-magic`、`protobuf`、`attrs` 的 PyPI 导入别名映射；
   - 为 `collect_imports_and_calls()` 补充符号链接越界 `relative_to()` `ValueError` 防护。

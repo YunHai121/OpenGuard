@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import pickletools
+import re
 import zipfile
 from pathlib import Path
 from typing import List, Optional, Set, Tuple
@@ -21,7 +22,7 @@ from typing import List, Optional, Set, Tuple
 from openguard.config import DEFAULT_EXCLUDE_DIRS, is_path_excluded
 from openguard.models import CodeSecurityFinding, Severity
 
-ML_MODEL_EXTS = frozenset({".pkl", ".pickle", ".pt", ".pth", ".ckpt", ".joblib", ".bin"})
+ML_MODEL_EXTS = frozenset({".pkl", ".pickle", ".pt", ".pth", ".ckpt", ".joblib", ".bin", ".npy", ".npz"})
 MAX_RAW_PICKLE_BYTES = 8 * 1024 * 1024  # 8 MB cap for standalone raw pickle streams
 MAX_ZIP_PKL_ENTRY_BYTES = 4 * 1024 * 1024  # 4 MB cap per pickle member inside PyTorch ZIP
 
@@ -40,6 +41,15 @@ DANGEROUS_MODULES = frozenset({
     "ftplib",
     "telnetlib",
     "socket",
+    "shutil",
+    "code",
+    "codeop",
+    "bdb",
+    "pdb",
+    "timeit",
+    "pydoc",
+    "pipes",
+    "asyncio.subprocess",
 })
 
 DANGEROUS_CALLABLES = frozenset({
@@ -49,17 +59,29 @@ DANGEROUS_CALLABLES = frozenset({
     ("builtins", "compile"),
     ("builtins", "getattr"),
     ("builtins", "open"),
+    ("builtins", "breakpoint"),
+    ("builtins", "input"),
+    ("builtins", "__build_class__"),
     ("__builtin__", "eval"),
     ("__builtin__", "exec"),
     ("__builtin__", "__import__"),
     ("__builtin__", "compile"),
     ("__builtin__", "open"),
     ("importlib", "import_module"),
+    ("importlib._bootstrap", "_find_and_load"),
     ("pickle", "loads"),
     ("_pickle", "loads"),
     ("dill", "loads"),
     ("cloudpickle", "loads"),
+    ("torch", "load"),
+    ("torch.serialization", "load"),
+    ("torch.storage", "_load_from_bytes"),
     ("torch.hub", "load"),
+    ("joblib", "load"),
+    ("keras.models", "load_model"),
+    ("tensorflow.keras.models", "load_model"),
+    ("asyncio", "create_subprocess_exec"),
+    ("asyncio", "create_subprocess_shell"),
     ("urllib.request", "urlopen"),
     ("urllib.request", "urlretrieve"),
     ("requests", "get"),
@@ -96,14 +118,39 @@ def _is_dangerous_global(module: str, name: str) -> bool:
     return False
 
 
+_NPY_OBJECT_DESCR_RE = re.compile(rb"['\"][|<>=]?O['\"]")
+
+
+def _extract_npy_pickle_payload(data: bytes) -> Optional[bytes]:
+    """Extract embedded pickle stream from NumPy `.npy` v1/v2/v3 files with object dtype."""
+    if len(data) < 10 or not data.startswith(b"\x93NUMPY"):
+        return None
+    major = data[6]
+    if major == 1:
+        header_len = int.from_bytes(data[8:10], "little")
+        hdr_start = 10
+    elif major in (2, 3) and len(data) >= 12:
+        header_len = int.from_bytes(data[8:12], "little")
+        hdr_start = 12
+    else:
+        return None
+    offset = hdr_start + header_len
+    if offset >= len(data):
+        return None
+    header_bytes = data[hdr_start:offset]
+    if not _NPY_OBJECT_DESCR_RE.search(header_bytes):
+        return None
+    return data[offset:]
+
+
 def _looks_like_pickle_stream(data: bytes) -> bool:
     if len(data) < 2:
         return False
-    # Pickle protocol 2..5 starts with PROTO (0x80) followed by protocol version 2..5
-    if data[0] == 0x80 and data[1] in (2, 3, 4, 5):
+    # Pickle protocol 1..5 starts with PROTO (0x80) followed by protocol version 1..5
+    if data[0] == 0x80 and data[1] in (1, 2, 3, 4, 5):
         return True
-    # Protocol 0 ASCII pickle often starts with GLOBAL ('c'), MARK ('('), DICT ('}'), LIST (']'), etc.
-    if data[0:1] in (b"c", b"(", b"}", b"]", b"I", b"S", b"V") and b"." in data[-16:]:
+    # Protocol 0 ASCII pickle starts with GLOBAL ('c'), INST ('i'), MARK ('('), DICT ('}'), LIST (']'), etc.
+    if data[0:1] in (b"c", b"i", b"(", b"}", b"]", b"I", b"S", b"V", b"N", b"l", b"d", b"t") and b"." in data:
         return True
     return False
 
@@ -213,7 +260,7 @@ class MLModelScanner:
             rel = fpath.name
         hits: List[Tuple[str, List[str]]] = []
 
-        # 1. ZIP-packaged PyTorch / TorchScript checkpoint (magic PK\x03\x04)
+        # 1. ZIP-packaged PyTorch / TorchScript / NumPy NPZ archive (magic PK\x03\x04)
         if magic.startswith(b"PK\x03\x04"):
             try:
                 with zipfile.ZipFile(fpath, "r") as zf:
@@ -225,21 +272,34 @@ class MLModelScanner:
                             member_hits = inspect_pickle_bytes(zf.read(info))
                             if member_hits:
                                 hits.append((info.filename, member_hits))
+                        elif low_name.endswith(".npy"):
+                            npy_payload = _extract_npy_pickle_payload(zf.read(info))
+                            if npy_payload is not None:
+                                member_hits = inspect_pickle_bytes(npy_payload)
+                                if member_hits:
+                                    hits.append((info.filename, member_hits))
             except Exception:
                 return []
         else:
-            # 2. Standalone raw Pickle stream (skip plain-text Python site `.pth` files handled by InstallScriptScanner)
+            # 2. Standalone raw Pickle stream or NumPy .npy object array (skip plain-text Python site `.pth` files)
             try:
                 if fpath.stat().st_size > MAX_RAW_PICKLE_BYTES:
                     return []
                 raw = fpath.read_bytes()
             except OSError:
                 return []
-            if fpath.suffix.lower() == ".pth" and not (len(raw) >= 2 and raw[0] == 0x80 and raw[1] in (2, 3, 4, 5)):
-                return []
-            raw_hits = inspect_pickle_bytes(raw)
-            if raw_hits:
-                hits.append((fpath.name, raw_hits))
+            if raw.startswith(b"\x93NUMPY"):
+                npy_payload = _extract_npy_pickle_payload(raw)
+                if npy_payload is not None:
+                    raw_hits = inspect_pickle_bytes(npy_payload)
+                    if raw_hits:
+                        hits.append((fpath.name, raw_hits))
+            else:
+                if fpath.suffix.lower() == ".pth" and not (len(raw) >= 2 and raw[0] == 0x80 and raw[1] in (1, 2, 3, 4, 5)):
+                    return []
+                raw_hits = inspect_pickle_bytes(raw)
+                if raw_hits:
+                    hits.append((fpath.name, raw_hits))
 
         if not hits:
             return []
