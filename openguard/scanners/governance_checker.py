@@ -26,7 +26,14 @@ class GovernanceChecker:
         items: List[GovernanceCheckItem] = []
 
         # 1. README completeness
-        readme = next((root / f for f in ("README.md", "README.rst", "README.txt", "README") if (root / f).is_file()), None)
+        readme = next(
+            (
+                root / f
+                for f in ("README.md", "readme.md", "README.zh-CN.md", "README_zh.md", "README.rst", "README.txt", "README")
+                if (root / f).is_file()
+            ),
+            None,
+        )
         if readme:
             txt = readme.read_text(encoding="utf-8", errors="replace").lower()
             has_install = any(k in txt for k in ("install", "安装", "快速开始", "quick start", "pip ", "npm "))
@@ -247,7 +254,14 @@ class GovernanceChecker:
             )
         except OSError:
             has_gh_wf = False
-        has_ci = has_gh_wf or (root / ".gitlab-ci.yml").is_file() or (root / ".gitee").is_dir()
+        has_ci = (
+            has_gh_wf
+            or (root / ".gitlab-ci.yml").is_file()
+            or (root / ".gitee").is_dir()
+            or (root / ".circleci" / "config.yml").is_file()
+            or (root / "Jenkinsfile").is_file()
+            or (root / "azure-pipelines.yml").is_file()
+        )
         items.append(
             GovernanceCheckItem(
                 check_id="OG-GOV-009",
@@ -293,7 +307,12 @@ class GovernanceChecker:
         )
 
         # 11. Extended engineering docs / issue logs
-        has_docs_dir = (root / "docs").is_dir() or (root / ".github" / "ISSUE_TEMPLATE").is_dir()
+        has_docs_dir = (
+            (root / "docs").is_dir()
+            or (root / ".github" / "ISSUE_TEMPLATE").is_dir()
+            or (root / ".gitlab" / "issue_templates").is_dir()
+            or (root / "CODE_OF_CONDUCT.md").is_file()
+        )
         items.append(
             GovernanceCheckItem(
                 check_id="OG-GOV-011",
@@ -311,6 +330,7 @@ class GovernanceChecker:
         has_policy = (
             (root / ".openguard.yml").is_file()
             or (root / ".openguard.yaml").is_file()
+            or (root / ".pre-commit-config.yaml").is_file()
             or (root / ".git" / "hooks" / "pre-commit").is_file()
         )
         items.append(

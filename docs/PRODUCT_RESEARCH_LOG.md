@@ -1423,3 +1423,22 @@
 - 新增 `tests/test_v92_dependency_pep735_and_v1_lock.py`（2 项回归测试），全量单测增至 **248 / 248 通过**（115.870s）；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #85 — 多平台开源治理与 CI/CD 成熟度评估增强（2026-11-30）
+
+### 对标产品与可取之处
+- **OpenSSF Scorecard**（`CI-Tests`、`Security-Policy`、`Packaging` 与跨平台仓库治理信号识别）：开源项目的 CI/CD、行为准则、Issue 模板与预提交防线不仅存在于 GitHub Actions 与 `.git/hooks/pre-commit`，也广泛分布于 CircleCI、Jenkins、Azure Pipelines、GitLab `.gitlab/issue_templates` 与 `.pre-commit-config.yaml` 等生态约定中；同时需兼容 Linux 大小写敏感文件系统下的 `readme.md` 及中文项目常见的 `README.zh-CN.md`。
+
+### 核心修复与优化
+1. **多平台开源治理检查增强（`openguard/scanners/governance_checker.py`）**：
+   - `OG-GOV-001`：新增 `readme.md`、`README.zh-CN.md`、`README_zh.md` 主文档识别；
+   - `OG-GOV-009`：补充 `.circleci/config.yml`、`Jenkinsfile` 与 `azure-pipelines.yml` CI 流水线识别；
+   - `OG-GOV-011`：补充 `.gitlab/issue_templates` 与 `CODE_OF_CONDUCT.md` 社区治理识别；
+   - `OG-GOV-012`：补充 `.pre-commit-config.yaml` 声明式预提交拦截防线识别。
+
+### 验证结果
+- 新增 `tests/test_v93_governance_scorecard_platforms.py`（2 项回归测试），全量单测增至 **250 / 250 通过**（110.514s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

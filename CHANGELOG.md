@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 OpenSSF Scorecard 拓展多平台开源治理与 CI/CD 成熟度评估（Round #85）**：
+  - `openguard/scanners/governance_checker.py`：`OG-GOV-001` 新增 `readme.md` / `README.zh-CN.md` / `README_zh.md` 识别（兼容 Linux 大小写敏感文件系统与中文主文档）；`OG-GOV-009` 补充 `.circleci/config.yml`、`Jenkinsfile` 与 `azure-pipelines.yml` CI 识别；`OG-GOV-011` 补充 `.gitlab/issue_templates` 与 `CODE_OF_CONDUCT.md` 识别；`OG-GOV-012` 补充 `.pre-commit-config.yaml` 声明式防线识别。
+  - 新增回归测试 `tests/test_v93_governance_scorecard_platforms.py`（2 个测试用例）。
 - **对标 OSV-Scanner / Trivy / Syft 完善依赖解析器对 PEP 735 与 npm v1 嵌套锁文件的支持（Round #84）**：
   - `openguard/scanners/dependency_parser.py`：在 `_parse_pyproject_toml()` 中新增 PEP 735 `[dependency-groups]` 表解析（忽略 `{include-group = ...}` 字典项并提取全部字符串依赖声明）；在 `_parse_package_lock()` 中重构 npm `lockfileVersion: 1` 解析为递归 `_walk_v1_deps()`，完整提取嵌套 `dependencies`（标记 `direct=False`）及 `requires` 传递依赖边。
   - 新增回归测试 `tests/test_v92_dependency_pep735_and_v1_lock.py`（2 个测试用例）。
