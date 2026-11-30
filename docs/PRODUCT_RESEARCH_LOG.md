@@ -1638,3 +1638,21 @@
 - 新增 `tests/test_v105_dockerfile_multienv_and_setuid.py`（2 项回归测试），全量单测增至 **270 / 270 通过**（102.972s）；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #97 — GitHub Actions Zizmor 对标加固：安全 `env:` 降噪、数组表达式注入与不安全指令检测（2026-11-30）
+
+### 对标产品与可取之处
+- **Zizmor**（GitHub Actions 专用静态安全分析器，`template-injection` / `dangerous-triggers` / `unsecure-commands`）：将 `${{ github.event.* }}` 先绑定到 `env:` 环境变量再由 Shell 双引号引用是 GitHub 官方推荐的防注入修法，若正则扫描不区分 `env:` 块会误报安全代码；同时 `github.event.commits[0].message` 数组索引、`pull_request_target` 下的 `refs/pull/.../merge` 检出以及 `ACTIONS_ALLOW_UNSECURE_COMMANDS: true`（CVE-2020-15228）均为高频真实漏洞模式。
+
+### 核心修复与优化
+1. **CI 工作流安全扫描精度与覆盖率提升（`openguard/scanners/ci_workflow_scanner.py`）**：
+   - 在 `_scan_github_workflow()` 中增加 YAML `env:` 缩进块追踪，避免 `OG-CI-004` 误报安全 `env:` 环境变量绑定，同时修复 `SCRIPT_INJECTION_RE` 支持 `github.event.commits[0].message` / `author.name` / `author.email` 与 `head.repo.default_branch`；
+   - 扩展 `OG-CI-003` 识别 `pull_request_target` 下的 `refs/pull/${{ github.event.pull_request.number }}/merge`、`head.repo.full_name` 与 `gh pr checkout`；
+   - 新增 `OG-CI-010`（`HIGH`，`CWE-78`）检测 `ACTIONS_ALLOW_UNSECURE_COMMANDS: true`。
+
+### 验证结果
+- 新增 `tests/test_v106_ci_zizmor_env_and_unsecure.py`（2 项回归测试），全量单测增至 **272 / 272 通过**（123.737s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

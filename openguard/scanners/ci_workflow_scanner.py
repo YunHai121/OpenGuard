@@ -21,10 +21,12 @@ from openguard.models import CodeSecurityFinding, Severity
 ACTION_USES_RE = re.compile(r"^\s*-?\s*uses\s*:\s*['\"]?([^'\"#\s]+)['\"]?")
 SHA40_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 SCRIPT_INJECTION_RE = re.compile(
-    r"\$\{\{\s*github\.(?:event\.(?:(?:issue|pull_request|comment|discussion|review|review_comment|head_commit|commits|pages)\."
+    r"\$\{\{\s*github\.(?:event\.(?:(?:issue|pull_request|comment|discussion|review|review_comment|pages)\."
     r"(?:title|body|name|message|email|label\.name|page_name)|"
+    r"head_commit\.(?:message|author\.(?:name|email))|"
+    r"commits(?:\[\d+\]|\.\*)?\.(?:message|author\.(?:name|email)|title|body|name|email)|"
     r"release\.(?:name|body|tag_name)|"
-    r"pull_request\.head\.(?:ref|label|repo\.full_name)|"
+    r"pull_request\.head\.(?:ref|label|repo\.(?:full_name|name|default_branch))|"
     r"workflow_run\.(?:head_branch|head_commit\.message|head_repository\.full_name)|"
     r"inputs\.[A-Za-z0-9_.\-]+)|head_ref)\s*\}\}"
 )
@@ -35,7 +37,15 @@ PIPE_TO_SHELL_RE = re.compile(
 PERMISSIONS_TOP_RE = re.compile(r"^permissions\s*:", re.M)
 PERMISSIONS_WRITE_ALL_RE = re.compile(r"^\s*permissions\s*:\s*write-all\b", re.I)
 PRT_TRIGGER_RE = re.compile(r"\bpull_request_target\b")
-UNTRUSTED_PR_REF_RE = re.compile(r"github\.event\.pull_request\.head\.(?:sha|ref)")
+UNTRUSTED_PR_REF_RE = re.compile(
+    r"(?:github\.event\.pull_request\.head\.(?:sha|ref|repo\.full_name)|"
+    r"refs/pull/\$\{\{\s*github\.event\.(?:pull_request\.)?number\s*\}\}/(?:merge|head)|"
+    r"\bgh\s+pr\s+checkout\b)"
+)
+UNSECURE_COMMANDS_RE = re.compile(
+    r"^\s*ACTIONS_ALLOW_UNSECURE_COMMANDS\s*:\s*['\"]?(?:true|1|yes)['\"]?\s*(?:#.*)?$",
+    re.I,
+)
 SECRET_LOG_DUMP_RE = re.compile(
     r"(?:\$\{\{\s*toJSON\(\s*secrets\s*\)\s*\}\}|"
     r"(?:printenv|\benv\b)\s*\|\s*(?:base64|xxd|od|curl|wget)\b|"
@@ -142,9 +152,17 @@ class CIWorkflowScanner:
                 )
             )
 
+        env_block_indent: Optional[int] = None
         for idx, raw in enumerate(lines, start=1):
             stripped = raw.strip()
             if not stripped or stripped.startswith("#") or "openguard: ignore" in stripped.lower():
+                continue
+
+            indent = len(raw) - len(raw.lstrip(" "))
+            if env_block_indent is not None and (indent <= env_block_indent or stripped.startswith("- ")):
+                env_block_indent = None
+            if re.match(r"^\s*(?:-\s*)?env\s*:\s*(?:#.*)?$", raw):
+                env_block_indent = indent
                 continue
 
             # Rule OG-CI-002 (write-all)
@@ -251,8 +269,8 @@ class CIWorkflowScanner:
                     )
                 )
 
-            # Rule OG-CI-004: Expression injection into shell commands
-            if SCRIPT_INJECTION_RE.search(raw):
+            # Rule OG-CI-004: Expression injection into shell commands (skip safe env: bindings)
+            if env_block_indent is None and SCRIPT_INJECTION_RE.search(raw):
                 findings.append(
                     CodeSecurityFinding(
                         rule_id="OG-CI-004",
@@ -296,6 +314,22 @@ class CIWorkflowScanner:
                         snippet=stripped[:180],
                         description="工作流使用 `runs-on: self-hosted` 持久化自托管执行器，公共仓库或外部 PR 触发时可能导致宿主机接管与内网横向移动（对标 Zizmor）。",
                         remediation="对外部 PR 仅使用 GitHub 托管临时容器 Runner（如 `ubuntu-latest`），严禁在公共/未受控触发器上调度 `self-hosted`。",
+                    )
+                )
+
+            # Rule OG-CI-010: Re-enabled unsecure workflow commands (Zizmor unsecure-commands)
+            if UNSECURE_COMMANDS_RE.match(raw):
+                findings.append(
+                    CodeSecurityFinding(
+                        rule_id="OG-CI-010",
+                        rule_name="Deprecated Unsecure GitHub Actions Workflow Commands Enabled",
+                        cwe_id="CWE-78",
+                        severity=Severity.HIGH,
+                        file_path=rel,
+                        line_number=idx,
+                        snippet=stripped[:180],
+                        description="工作流启用了 `ACTIONS_ALLOW_UNSECURE_COMMANDS: true`，重新开启已废弃的 `::set-env` / `::add-path` 指令，易遭日志注入篡改 PATH 导致命令执行（对标 Zizmor / CVE-2020-15228）。",
+                        remediation="移除 `ACTIONS_ALLOW_UNSECURE_COMMANDS`，改用 `$GITHUB_ENV` 与 `$GITHUB_PATH` 环境文件安全写入。",
                     )
                 )
 

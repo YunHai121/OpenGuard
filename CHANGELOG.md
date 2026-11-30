@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Zizmor 加固 GitHub Actions 表达式注入上下文识别、高危 PR 检出与不安全指令检测（Round #97）**：
+  - `openguard/scanners/ci_workflow_scanner.py`：修复 `OG-CI-004` 在 `env:` 安全环境变量绑定块内误报 `${{ github.event.* }}` 及漏报 `github.event.commits[0].message` / `author.name` 数组索引表达式的缺陷；扩展 `OG-CI-003` 覆盖 `refs/pull/.../merge`、`head.repo.full_name` 与 `gh pr checkout` 危险检出；新增 `OG-CI-010`（对标 Zizmor `unsecure-commands` / CVE-2020-15228）拦截 `ACTIONS_ALLOW_UNSECURE_COMMANDS: true`。
+  - 新增回归测试 `tests/test_v106_ci_zizmor_env_and_unsecure.py`（2 个测试用例）。
 - **对标 Trivy / Checkov / Hadolint 增强 Dockerfile 多键环境变量密钥与 SetUID 提权检测（Round #96）**：
   - `openguard/scanners/dockerfile_scanner.py`：修复 `OG-DOCKER-004` 在单行多键值对 `ENV`（如 `ENV NODE_ENV=production API_KEY=...`）时仅检查首键导致漏报硬编码凭据的缺陷；新增 `OG-DOCKER-010`（对标 Trivy `AVD-DS-0023`）检测 `RUN chmod +s` / `4755` SetUID/SetGID 容器提权隐患。
   - 新增回归测试 `tests/test_v105_dockerfile_multienv_and_setuid.py`（2 个测试用例）。
