@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Cppcheck / Flawfinder / Rust Clippy 增强 C/C++ 与 Rust SAST 规则（Round #81）**：
+  - 在 `CodeSecurityScanner._scan_cpp_patterns()` 新增 `OG-SAST-CPP-003`（`CWE-134`，`printf`/`fprintf`/`syslog` 非常量格式化字符串注入）；
+  - 在 `CodeSecurityScanner._scan_rust_patterns()` 新增 `OG-SAST-RS-004`（`CWE-295`，`danger_accept_invalid_certs`/`danger_accept_invalid_hostnames(true)` 禁用 TLS 校验），并扩展 `OG-SAST-RS-003` 支持 `unsafe fn` 与 `/// # Safety` 标准 Rustdoc 豁免识别。
 - **对标 GoSec / SpotBugs / Semgrep 增强 Go 与 Java 多语言 SAST 规则（Round #80）**：
   - 在 `CodeSecurityScanner._scan_go_patterns()` 新增 `OG-SAST-GO-004`（`database/sql` `fmt.Sprintf` SQL 注入，对标 GoSec G201）、`OG-SAST-GO-005`（`template.HTML`/`JS`/`URL` XSS 绕过，对标 GoSec G203），并扩展 `OG-SAST-GO-002` 覆盖 `exec.CommandContext(..., "bash", "-c", ...)`；
   - 在 `CodeSecurityScanner._scan_java_patterns()` 扩展 `OG-SAST-JAVA-002` 覆盖 `ProcessBuilder("sh", "-c", ...)`，并新增 `OG-SAST-JAVA-004`（`ScriptEngine` / Spring `SpelExpressionParser.parseExpression` 代码注入）。

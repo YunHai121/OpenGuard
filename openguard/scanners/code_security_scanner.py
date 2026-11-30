@@ -679,6 +679,20 @@ class CodeSecurityScanner:
                         remediation="使用 `execve()`/`posix_spawn()` 直接传递参数数组以隔离 Shell 解析。",
                     )
                 )
+            if re.search(r'\b(?:printf\s*\(\s*|fprintf\s*\([^,]+,\s*|syslog\s*\([^,]+,\s*)(?!")[A-Za-z_][A-Za-z0-9_.\->]*\s*\)', line):
+                findings.append(
+                    CodeSecurityFinding(
+                        rule_id="OG-SAST-CPP-003",
+                        rule_name="C/C++ Uncontrolled Format String Vulnerability",
+                        cwe_id="CWE-134",
+                        severity=Severity.HIGH,
+                        file_path=file_path,
+                        line_number=idx,
+                        snippet=stripped[:180],
+                        description="将非常量字符串变量直接作为 `printf`/`fprintf`/`syslog` 格式化串，可导致任意内存读写与控制流劫持（对标 Cppcheck / Flawfinder）。",
+                        remediation="始终使用固定格式化字面量（如 `printf(\"%s\", msg)`）。",
+                    )
+                )
         return findings
 
     def _scan_rust_patterns(self, content: str, file_path: str) -> List[CodeSecurityFinding]:
@@ -716,9 +730,13 @@ class CodeSecurityScanner:
                         remediation="直接将目标程序传入 `Command::new(bin).args([...])` 避免 Shell 解析。",
                     )
                 )
-            if re.search(r"\bunsafe\s*\{", line):
+            if re.search(r"\bunsafe\s*(?:\{|fn\b)", line):
                 prev_line = lines[idx - 2].strip() if idx >= 2 else ""
-                if "SAFETY:" not in prev_line and "SAFETY:" not in line:
+                if (
+                    "SAFETY:" not in prev_line
+                    and "SAFETY:" not in line
+                    and "# Safety" not in prev_line
+                ):
                     findings.append(
                         CodeSecurityFinding(
                             rule_id="OG-SAST-RS-003",
@@ -728,8 +746,22 @@ class CodeSecurityScanner:
                             file_path=file_path,
                             line_number=idx,
                             snippet=stripped[:180],
-                            description="`unsafe { ... }` 块上方缺少 `// SAFETY:` 不变量说明（对标 `clippy::undocumented_unsafe_blocks`）。",
-                            remediation="在 `unsafe` 块前补充 `// SAFETY: ...` 明确说明为何满足内存与生命周期不变量，或消除不必要的 `unsafe`。",
+                            description="`unsafe` 代码块或 `unsafe fn` 缺少 `// SAFETY:` / `/// # Safety` 不变量说明（对标 `clippy::undocumented_unsafe_blocks`）。",
+                            remediation="在 `unsafe` 前补充 `// SAFETY: ...` 或 `/// # Safety` 明确说明为何满足内存与生命周期不变量。",
                         )
                     )
+            if re.search(r"\b(?:danger_accept_invalid_certs|danger_accept_invalid_hostnames)\s*\(\s*true\s*\)", line):
+                findings.append(
+                    CodeSecurityFinding(
+                        rule_id="OG-SAST-RS-004",
+                        rule_name="Disabled TLS Certificate/Hostname Verification in Rust",
+                        cwe_id="CWE-295",
+                        severity=Severity.HIGH,
+                        file_path=file_path,
+                        line_number=idx,
+                        snippet=stripped[:180],
+                        description="Rust HTTP/TLS 客户端启用了 `danger_accept_invalid_certs(true)` 或忽略主机名校验，使连接易遭中间人攻击（MITM）。",
+                        remediation="移除 `danger_accept_invalid_*` 调用，并配置受信任的根证书库。",
+                    )
+                )
         return findings

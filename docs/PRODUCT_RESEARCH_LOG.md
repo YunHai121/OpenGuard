@@ -1355,3 +1355,20 @@
 - 新增 `tests/test_v88_sast_go_java_gosec_spotbugs.py`（3 项回归测试），全量单测增至 **240 / 240 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #81 — 2026-11-30 15:13–15:17
+
+### 对标产品与可取之处
+- **Cppcheck / Flawfinder / Rust Clippy**（系统级语言内存安全与 TLS 校验审计）：在 C/C++ 中识别非常量格式化字符串漏洞（`printf`/`fprintf`/`syslog` `CWE-134`）；在 Rust 中识别 `danger_accept_invalid_certs`/`danger_accept_invalid_hostnames(true)` 禁用 TLS 校验（`CWE-295`），并将 `unsafe fn` 与标准 `/// # Safety` Rustdoc 纳入不变量审计。
+
+### 核心修复与优化
+1. **C/C++ 与 Rust SAST 规则扩展（`openguard/scanners/code_security_scanner.py`）**：
+   - 在 `_scan_cpp_patterns()` 新增 `OG-SAST-CPP-003`（`CWE-134`，非常量格式化串注入）；
+   - 在 `_scan_rust_patterns()` 新增 `OG-SAST-RS-004`（`CWE-295`，禁用 TLS 校验），并扩展 `OG-SAST-RS-003` 覆盖 `unsafe fn` 且识别 `/// # Safety` 文档豁免。
+
+### 验证结果
+- 新增 `tests/test_v89_sast_cpp_rust_cppcheck_clippy.py`（2 项回归测试），全量单测增至 **242 / 242 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
