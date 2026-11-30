@@ -33,19 +33,23 @@ MODEL_WEIGHT_FORMATS: Dict[str, Tuple[str, bool]] = {
     ".tflite": ("TFLite", True),
     ".mlmodel": ("CoreML", True),
     ".pt": ("PyTorch/Pickle", False),
+    ".pth": ("PyTorch/Pickle", False),
     ".ckpt": ("PyTorch Checkpoint", False),
     ".pkl": ("Pickle", False),
     ".pickle": ("Pickle", False),
     ".h5": ("HDF5/Keras", False),
+    ".keras": ("Keras", False),
     ".joblib": ("Joblib/Pickle", False),
 }
 
 # Known managed / open-weight LLM model identifier prefixes
 LLM_MODEL_ID_RE = re.compile(
     r"^(?:gpt-[345][a-z0-9.\-]*|o[134](?:-[a-z0-9.\-]+)?|claude-(?:[234]|sonnet|opus|haiku)[a-z0-9.\-]*|"
-    r"gemini-[123][a-z0-9.\-]*|deepseek-[a-z0-9.\-]+|qwen[0-9.\-]*-[a-z0-9.\-]+|"
+    r"gemini-[123][a-z0-9.\-]*|gemma-[123][a-z0-9.\-]*|deepseek-[a-z0-9.\-]+|qwen[0-9.\-]*-[a-z0-9.\-]+|"
     r"glm-[345][a-z0-9.\-]*|moonshot-v[0-9a-z.\-]+|kimi-[a-z0-9.\-]+|doubao-[a-z0-9.\-]+|"
-    r"grok-[234][a-z0-9.\-]*|llama-[234][a-z0-9.\-]*|mistral-[a-z0-9.\-]+|command-r[a-z0-9.\-]*)$",
+    r"ernie-[0-9a-z.\-]+|hunyuan-[a-z0-9.\-]+|yi-[a-z0-9.\-]+|phi-[34][a-z0-9.\-]*|"
+    r"grok-[234][a-z0-9.\-]*|llama-[234][a-z0-9.\-]*|mistral-[a-z0-9.\-]+|codestral-[a-z0-9.\-]+|"
+    r"nova-(?:micro|lite|pro|premier)[a-z0-9.\-]*|command-r[a-z0-9.\-]*)$",
     re.I,
 )
 
@@ -59,7 +63,7 @@ def _infer_provider(model_id: str) -> str:
         return "OpenAI"
     if low.startswith("claude-"):
         return "Anthropic"
-    if low.startswith("gemini-"):
+    if low.startswith(("gemini-", "gemma-")):
         return "Google"
     if low.startswith("deepseek-"):
         return "DeepSeek"
@@ -71,12 +75,22 @@ def _infer_provider(model_id: str) -> str:
         return "Moonshot AI"
     if low.startswith("doubao-"):
         return "ByteDance (Volcengine)"
+    if low.startswith("ernie-"):
+        return "Baidu (ERNIE)"
+    if low.startswith("hunyuan-"):
+        return "Tencent (Hunyuan)"
+    if low.startswith("yi-"):
+        return "01.AI"
+    if low.startswith("phi-"):
+        return "Microsoft"
     if low.startswith("grok-"):
         return "xAI"
     if low.startswith("llama-"):
         return "Meta"
-    if low.startswith("mistral-"):
+    if low.startswith(("mistral-", "codestral-")):
         return "Mistral AI"
+    if low.startswith("nova-"):
+        return "AWS Bedrock"
     if "/" in model_id:
         return model_id.split("/", 1)[0]
     return "Unknown"

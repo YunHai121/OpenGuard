@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 OWASP CycloneDX 1.6 ML-BOM / cdxgen / ModelScan 扩展 AIBOM 模型权重与大模型供应商识别（Round #90）**：
+  - `openguard/aibom.py`：在 `MODEL_WEIGHT_FORMATS` 中补充 `.pth`（PyTorch/Pickle）与 `.keras`（Keras）权重格式识别；在 `LLM_MODEL_ID_RE` 与 `_infer_provider()` 中补充 `ernie-*`（Baidu ERNIE）、`hunyuan-*`（Tencent Hunyuan）、`yi-*`（01.AI）、`gemma-*`（Google）、`phi-*`（Microsoft）、`codestral-*`（Mistral AI）与 `nova-*`（AWS Bedrock）主流大模型标识与厂商归属映射。
+  - 新增回归测试 `tests/test_v98_aibom_models_and_formats.py`（1 个测试用例）。
 - **对标 GitHub Dependency Review / Interlynk sbomqs 完善 CycloneDX SBOM 差异报告与多评分严重度提取（Round #89）**：
   - `openguard/sbom_tools.py`：优化 `diff_cyclonedx_sboms()` 从多个 CycloneDX `ratings` 条目中提取最高严重度（避免仅取首项 `ratings[0]` 漏报高危评分）；在 `render_sbom_diff_markdown()` 中新增 `### Version Changes`（版本变更对比表）与 `### Removed Components`（移除组件表），补齐 PR 依赖审查可读性。
   - 新增回归测试 `tests/test_v97_sbom_diff_tables_and_ratings.py`（1 个测试用例）。

@@ -1514,3 +1514,20 @@
 - 新增 `tests/test_v97_sbom_diff_tables_and_ratings.py`（1 项回归测试），全量单测增至 **256 / 256 通过**（112.285s）；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #90 — AIBOM 模型权重格式与主流大模型供应商扩展（2026-11-30）
+
+### 对标产品与可取之处
+- **OWASP CycloneDX 1.6 ML-BOM / cdxgen / ModelScan**（AI 供应链资产全量盘点）：AI/ML 仓库除 `.pt`/`.safetensors`/`.h5` 外广泛使用 `.pth` 与 `.keras` 权重文件，且国内与开源大模型（ERNIE、Hunyuan、Yi、Gemma、Phi、Codestral、AWS Nova）调用也应纳入静态 AIBOM 识别与供应商归属映射。
+
+### 核心修复与优化
+1. **AIBOM 资产发现扩展（`openguard/aibom.py`）**：
+   - `MODEL_WEIGHT_FORMATS` 新增 `.pth`（PyTorch/Pickle）与 `.keras`（Keras）权重格式；
+   - `LLM_MODEL_ID_RE` 与 `_infer_provider()` 新增 `ernie-*`、`hunyuan-*`、`yi-*`、`gemma-*`、`phi-*`、`codestral-*` 与 `nova-*` 识别与厂商映射。
+
+### 验证结果
+- 新增 `tests/test_v98_aibom_models_and_formats.py`（1 项回归测试），全量单测增至 **257 / 257 通过**（113.214s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
