@@ -1237,3 +1237,20 @@
 - 新增 `tests/test_v81_python_taint_semgrep_codeql.py`（3 项回归测试），全量单测增至 **227 / 227 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #74 — 2026-11-30 12:53–13:03
+
+### 对标产品与可取之处
+- **Semgrep JS / GitHub CodeQL**（现代 JS/TS 全栈污点分析与低误报 SSRF 判定）：支持 Next.js App Router（`req.nextUrl.searchParams.get`、箭头函数导出路由边界）与 Koa（`ctx.query`/`ctx.request.body`），覆盖 `spawn(..., { shell: true })`、`dangerouslySetInnerHTML`、`eval`/`new Function`/`vm.runIn*Context`，并消除 `searchParams.get(` / `URLSearchParams(` 词边界匹配失效与同源相对路径 `fetch('/api/...')` SSRF 误报。
+
+### 核心修复与优化
+1. **JS/TS 跨语句污点分析与 React/Next.js 覆盖增强（`openguard/scanners/js_taint_analyzer.py`）**：
+   - 修复 `JS_TAINT_SOURCE_RE` 在 `searchParams.get(` 与 `URLSearchParams(` 后误加 `\b` 导致失配的缺陷，并为 `OG-TAINT-JS-003` 新增同源相对路径字面量（如 `` `/api/...` ``）SSRF 误报过滤；
+   - 扩展 `OG-TAINT-JS-001`（`spawn`/`spawnSync`/`execFile(..., { shell: true })`）、`OG-TAINT-JS-002`（`dangerouslySetInnerHTML`/`outerHTML`/`insertAdjacentHTML`）、`OG-TAINT-JS-004`（`fs.promises.*`/`res.sendFile`），并新增 `OG-TAINT-JS-006`（`CWE-94`，`eval`/`new Function`/`vm.runIn*Context`）。
+
+### 验证结果
+- 新增 `tests/test_v82_js_taint_nextjs_shell_eval.py`（3 项回归测试），全量单测增至 **230 / 230 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

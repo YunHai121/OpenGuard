@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Semgrep JS / GitHub CodeQL 增强 JS/TS 跨语句污点分析与 React/Next.js 覆盖（Round #74）**：
+  - 在 `JSTaintAnalyzer` 新增 Next.js App Router（`req.nextUrl.searchParams.get`、箭头函数作用域边界）与 Koa（`ctx.query`/`ctx.request.body`）污点源支持；
+  - 扩展 `OG-TAINT-JS-001` 覆盖 `spawn`/`spawnSync`/`execFile(..., { shell: true })`、`OG-TAINT-JS-002` 覆盖 `dangerouslySetInnerHTML`/`outerHTML`/`insertAdjacentHTML`、`OG-TAINT-JS-004` 覆盖 `fs.promises.*` 与 `res.sendFile`/`res.download`，并新增 `OG-TAINT-JS-006`（`CWE-94`，`eval`/`new Function`/`vm.runIn*Context` 动态代码执行）。
 - **对标 Semgrep Taint / GitHub CodeQL 增强 Python AST 污点传播与代码注入/SSTI 检测（Round #73）**：
   - 在 `PythonTaintAnalyzer` 新增元组/列表解包赋值逐元素污点传播（`_assign_target_taint`），补充 `flask.request.*` / `request.path_params` / `request.body` / `request.query` 污点源；
   - 扩展 `OG-TAINT-PY-001` 支持 `execute(sql=...)` 关键字参数 SQLi、`OG-TAINT-PY-002` 支持 `asyncio.create_subprocess_shell()`，并新增 `OG-TAINT-PY-005`（`CWE-94`，`jinja2.Template`/`eval`/`exec` SSTI/代码注入数据流追踪）。

@@ -15,11 +15,12 @@ from openguard.models import CodeSecurityFinding, Severity
 
 JS_TAINT_SOURCE_RE = re.compile(
     r"\b(?:req\.(?:query|body|params|headers|cookies)|request\.(?:query|body|params|headers|cookies)|"
-    r"searchParams\.get\s*\(|URLSearchParams\s*\(|process\.argv)\b"
+    r"ctx\.(?:query|params|headers)|ctx\.request\.body|process\.argv)\b|"
+    r"\b(?:req\.nextUrl\.searchParams\.get|searchParams\.get|URLSearchParams)\s*\("
 )
 
 JS_DESTRUCTURE_RE = re.compile(
-    r"(?:const|let|var)\s*\{\s*([^}]+)\s*\}\s*=\s*(?:req|request)\.(query|body|params|headers|cookies)\b"
+    r"(?:const|let|var)\s*\{\s*([^}]+)\s*\}\s*=\s*(?:(?:req|request)\.(query|body|params|headers|cookies)|ctx\.(query|params|headers))\b"
 )
 JS_ASSIGN_RE = re.compile(
     r"^\s*(?:(?:const|let|var)\s+)?([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(.+?);?\s*$"
@@ -31,16 +32,28 @@ JS_SANITIZER_RE = re.compile(
 )
 
 JS_EXEC_SINK_RE = re.compile(r"\b(?:child_process\.)?(?:exec|execSync)\s*\((.+)\)")
-JS_XSS_SINK_RE = re.compile(r"(?:\bres\.(?:send|end|write)\s*\((.+)\)|document\.write\s*\((.+)\)|\.innerHTML\s*=\s*(.+))")
+JS_SPAWN_SHELL_RE = re.compile(
+    r"\b(?:child_process\.)?(?:spawn|spawnSync|execFile|execFileSync)\s*\(([^,)]+).*\bshell\s*:\s*true\b"
+)
+JS_XSS_SINK_RE = re.compile(
+    r"(?:\bres\.(?:send|end|write)\s*\((.+)\)|document\.write\s*\((.+)\)|"
+    r"\.(?:innerHTML|outerHTML)\s*=\s*(.+)|\.insertAdjacentHTML\s*\([^,]+,\s*(.+)\)|"
+    r"dangerouslySetInnerHTML\s*=\s*\{\s*\{\s*__html\s*:\s*(.+?)\s*\}\s*\})"
+)
 JS_SSRF_SINK_RE = re.compile(
     r"\b(?:fetch|axios(?:\.(?:get|post|put|delete|patch|request))?|http\.get|https\.get|got)\s*\(([^,)]+)"
 )
 JS_PATH_SINK_RE = re.compile(
-    r"\bfs\.(?:readFile|readFileSync|writeFile|writeFileSync|createReadStream|unlink|rm)\s*\(([^,)]+)"
+    r"(?:\bfs(?:\.promises)?\.(?:readFile|readFileSync|writeFile|writeFileSync|createReadStream|unlink|rm)|"
+    r"\bres\.(?:sendFile|download))\s*\(([^,)]+)"
+)
+JS_EVAL_SINK_RE = re.compile(
+    r"(?:\beval\s*\((.+)\)|new\s+Function\s*\((.+)\)|\bvm\.(?:runInNewContext|runInThisContext|runInContext)\s*\(([^,)]+))"
 )
 JS_PROTO_POLLUTE_RE = re.compile(r"([A-Za-z_$][A-Za-z0-9_$]*)\s*\[\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\]\s*=")
 JS_SCOPE_BOUNDARY_RE = re.compile(
     r"^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s+[A-Za-z_$]|"
+    r"^\s*(?:export\s+)?(?:const|let)\s+[A-Za-z_$][A-Za-z0-9_$]*\s*=\s*(?:async\s+)?\([^)]*\)\s*=>|"
     r"^\s*(?:app|router)\.(?:get|post|put|delete|patch|use|all)\s*\("
 )
 JS_PATH_GUARD_STARTSWITH_RE = re.compile(
@@ -80,7 +93,8 @@ class JSTaintAnalyzer:
             # 1. Track destructured taint sources: `const { id, url: targetUrl } = req.query`
             m_dest = JS_DESTRUCTURE_RE.search(raw)
             if m_dest:
-                fields_raw, src_prop = m_dest.group(1), m_dest.group(2)
+                fields_raw = m_dest.group(1)
+                src_prop = m_dest.group(2) or m_dest.group(3) or "query"
                 for field in fields_raw.split(","):
                     part = field.strip().split("=", 1)[0].strip()
                     if not part:
@@ -103,8 +117,8 @@ class JSTaintAnalyzer:
                         tainted.pop(lhs, None)
 
             # 3. Inspect Sinks
-            # 3a. Command Injection (CWE-78): child_process.exec(tainted)
-            m_exec = JS_EXEC_SINK_RE.search(raw)
+            # 3a. Command Injection (CWE-78): child_process.exec(tainted) or spawn(..., { shell: true })
+            m_exec = JS_EXEC_SINK_RE.search(raw) or JS_SPAWN_SHELL_RE.search(raw)
             if m_exec:
                 origin = self._expr_taint_origin(m_exec.group(1), tainted)
                 if origin and (idx, "CWE-78") not in seen:
@@ -147,22 +161,25 @@ class JSTaintAnalyzer:
             # 3c. SSRF (CWE-918): fetch(tainted) / axios.get(tainted)
             m_ssrf = JS_SSRF_SINK_RE.search(raw)
             if m_ssrf:
-                origin = self._expr_taint_origin(m_ssrf.group(1), tainted)
-                if origin and (idx, "CWE-918") not in seen:
-                    seen.add((idx, "CWE-918"))
-                    findings.append(
-                        CodeSecurityFinding(
-                            rule_id="OG-TAINT-JS-003",
-                            rule_name="Tainted Node.js/JS Server-Side Request Forgery (SSRF)",
-                            cwe_id="CWE-918",
-                            severity=Severity.HIGH,
-                            file_path=file_path,
-                            line_number=idx,
-                            snippet=stripped[:180],
-                            description=f"污点追踪发现外部输入 `{origin}` 未经域名白名单校验直接作为出站请求 URL，存在 SSRF 风险。",
-                            remediation="使用 `new URL()` 严格校验协议与白名单主机名，并拦截内网/回环 IP 地址。",
+                ssrf_arg = m_ssrf.group(1).strip()
+                # Same-origin relative path literal (`/api/...`) cannot pivot to external/internal hosts
+                if not re.match(r"""^['"`]/[^/]""", ssrf_arg):
+                    origin = self._expr_taint_origin(ssrf_arg, tainted)
+                    if origin and (idx, "CWE-918") not in seen:
+                        seen.add((idx, "CWE-918"))
+                        findings.append(
+                            CodeSecurityFinding(
+                                rule_id="OG-TAINT-JS-003",
+                                rule_name="Tainted Node.js/JS Server-Side Request Forgery (SSRF)",
+                                cwe_id="CWE-918",
+                                severity=Severity.HIGH,
+                                file_path=file_path,
+                                line_number=idx,
+                                snippet=stripped[:180],
+                                description=f"污点追踪发现外部输入 `{origin}` 未经域名白名单校验直接作为出站请求 URL，存在 SSRF 风险。",
+                                remediation="使用 `new URL()` 严格校验协议与白名单主机名，并拦截内网/回环 IP 地址。",
+                            )
                         )
-                    )
 
             # 3d. Path Traversal (CWE-22): fs.readFile(tainted)
             m_path = JS_PATH_SINK_RE.search(raw)
@@ -201,6 +218,27 @@ class JSTaintAnalyzer:
                             snippet=stripped[:180],
                             description=f"动态属性写入键 `{key_var}` 来自外部输入 `{tainted[key_var]}` 且缺少 `__proto__`/`constructor`/`prototype` 过滤，存在原型链污染风险。",
                             remediation="改用 `Map` / `Object.create(null)`，或在写入前显式拒绝 `__proto__`、`constructor`、`prototype`。",
+                        )
+                    )
+
+            # 3f. Dynamic Code Execution (CWE-94): eval(tainted) / new Function(tainted) / vm.runInNewContext
+            m_eval = JS_EVAL_SINK_RE.search(raw)
+            if m_eval:
+                expr = next((g for g in m_eval.groups() if g is not None), "")
+                origin = self._expr_taint_origin(expr, tainted)
+                if origin and (idx, "CWE-94") not in seen:
+                    seen.add((idx, "CWE-94"))
+                    findings.append(
+                        CodeSecurityFinding(
+                            rule_id="OG-TAINT-JS-006",
+                            rule_name="Tainted Dynamic Code Execution (eval / Function / vm)",
+                            cwe_id="CWE-94",
+                            severity=Severity.CRITICAL,
+                            file_path=file_path,
+                            line_number=idx,
+                            snippet=stripped[:180],
+                            description=f"污点追踪发现外部输入 `{origin}` 流入动态代码执行入口（`eval` / `new Function` / `vm.runIn*Context`），存在远程代码执行 (RCE) 风险。",
+                            remediation="严禁将外部输入传入 `eval`、`new Function` 或非隔离 `vm` 上下文，请改用 `JSON.parse()` 或受控白名单映射。",
                         )
                     )
 
