@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 OSV-Scanner / Trivy / Socket.dev 优化 OSV 漏洞元数据解析与仿冒包检测（Round #83）**：
+  - 在 `VulnScanner._query_osv_batch()` 新增 `_extract_osv_metadata()`，精确解析 OSV 响应中的 `database_specific.severity`（映射 `CRITICAL`/`HIGH`/`MEDIUM`/`LOW`）、`affected[].ranges[].events[].fixed` 修复版本及 `aliases` CVE 别名（联动 CISA KEV 与 EPSS 评分）；
+  - 扩充 `POPULAR_PACKAGES_FOR_TYPOSQUAT` 高频投毒目标清单（新增 `boto3`、`botocore`、`transformers`、`langchain`、`colorama`、`cross-env`、`node-fetch`、`ua-parser-js`、`rimraf` 等）。
 - **对标 SPDX 规范 / FOSSA / Trivy 修复许可证归一化误判与 Poetry 项目许可证识别（Round #82）**：
   - 修复 `license_analyzer.normalize_spdx_id()` 使用 `"MIT" in upper` 导致 `"Limited"` 等无关文本误判为 `MIT` 的缺陷（改为词边界 `\bMIT\b` / `\bBSD\b`），并补充 `Unlicense`、`CC0-1.0`、`0BSD`、`BSL-1.0` 归一化；
   - 增强 `LicenseAnalyzer.detect_project_license()` 支持 `[tool.poetry].license` 及 `package.json` 字典型 `license.type` 字段提取。

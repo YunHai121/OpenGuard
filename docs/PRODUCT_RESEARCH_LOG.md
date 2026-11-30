@@ -1389,3 +1389,20 @@
 - 新增 `tests/test_v90_license_spdx_poetry_unlicense.py`（2 项回归测试），全量单测增至 **244 / 244 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #83 — 2026-11-30 15:53–15:57
+
+### 对标产品与可取之处
+- **OSV-Scanner / Trivy / Socket.dev**（实时漏洞公告精确映射与高频仿冒包拦截）：从 OSV API 响应精确解析真实严重度（`CRITICAL`/`HIGH`/`MEDIUM`/`LOW`）、`affected[].ranges[].events[].fixed` 修复版本与 `aliases` CVE 别名（联动 CISA KEV 与 EPSS），而非统一硬编码为 `HIGH (7.0)`。
+
+### 核心修复与优化
+1. **OSV 漏洞元数据解析与仿冒包检测优化（`openguard/scanners/vuln_scanner.py`）**：
+   - 新增 `_extract_osv_metadata()` 解析 OSV `database_specific.severity`、`fixed` 版本与 `aliases` CVE 别名（联动 CISA KEV / EPSS）；
+   - 扩充 `POPULAR_PACKAGES_FOR_TYPOSQUAT` 覆盖 `boto3`、`botocore`、`transformers`、`langchain`、`colorama`、`cross-env`、`node-fetch`、`ua-parser-js`、`rimraf` 等高频投毒目标。
+
+### 验证结果
+- 新增 `tests/test_v91_vuln_osv_severity_fixed_typosquat.py`（2 项回归测试），全量单测增至 **246 / 246 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

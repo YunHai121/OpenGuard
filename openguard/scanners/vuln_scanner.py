@@ -456,12 +456,14 @@ POPULAR_PACKAGES_FOR_TYPOSQUAT: Dict[str, List[str]] = {
         "scikit-learn", "aiohttp", "sqlalchemy", "beautifulsoup4", "httpx",
         "typer", "rich", "click", "pytest", "setuptools", "jinja2", "networkx",
         "uvicorn", "starlette", "celery", "redis", "pymongo", "openai",
+        "boto3", "botocore", "transformers", "langchain", "colorama", "tensorflow",
     ],
     "npm": [
         "react", "react-dom", "express", "lodash", "axios", "vue", "typescript",
         "next", "vite", "eslint", "prettier", "chalk", "commander", "moment",
         "dayjs", "jsonwebtoken", "minimist", "dotenv", "mongoose", "tailwindcss",
         "webpack", "babel", "jquery", "underscore", "cheerio", "puppeteer",
+        "cross-env", "node-fetch", "ua-parser-js", "rimraf",
     ],
 }
 
@@ -647,22 +649,63 @@ class VulnScanner:
         for comp, res in zip(indexed_comps, results):
             for vuln in (res.get("vulns") or [])[:3]:
                 vid = str(vuln.get("id", "OSV-UNKNOWN"))
+                sev, cvss, fixed_ver, cve_alias = self._extract_osv_metadata(vuln, vid)
+                kev_key = cve_alias if cve_alias in CISA_KEV_SET else vid
+                epss_val = OFFLINE_EPSS_SCORES.get(cve_alias) or OFFLINE_EPSS_SCORES.get(vid)
                 findings.append(
                     VulnerabilityFinding(
                         id=vid,
                         component_name=comp.name,
                         component_version=comp.version,
                         ecosystem=comp.ecosystem,
-                        severity=Severity.HIGH,
-                        cvss_score=7.0,
+                        severity=sev,
+                        cvss_score=cvss,
                         summary=str(vuln.get("summary") or f"OSV 漏洞库报告 {comp.name}@{comp.version} 受 {vid} 影响。"),
-                        fixed_version="参阅 OSV 公告",
+                        fixed_version=fixed_ver,
                         references=[f"https://osv.dev/vulnerability/{vid}"],
                         source="osv_api",
                         source_file=comp.source_file,
-                        in_cisa_kev=vid in CISA_KEV_SET,
-                        epss_score=OFFLINE_EPSS_SCORES.get(vid),
-                        remediation=f"升级 `{comp.name}` 至最新已修复版本，详见 https://osv.dev/vulnerability/{vid}。",
+                        in_cisa_kev=kev_key in CISA_KEV_SET,
+                        epss_score=epss_val,
+                        remediation=f"升级 `{comp.name}` 至安全版本 `{fixed_ver}`，详见 https://osv.dev/vulnerability/{vid}。"
+                        if fixed_ver != "参阅 OSV 公告"
+                        else f"升级 `{comp.name}` 至最新已修复版本，详见 https://osv.dev/vulnerability/{vid}。",
                     )
                 )
         return findings
+
+    @staticmethod
+    def _extract_osv_metadata(vuln: Dict[str, Any], vid: str) -> Tuple[Severity, float, str, str]:
+        """Extract severity, CVSS score, fixed version, and CVE alias from an OSV vulnerability record."""
+        sev_map = {
+            "CRITICAL": (Severity.CRITICAL, 9.5),
+            "HIGH": (Severity.HIGH, 7.5),
+            "MODERATE": (Severity.MEDIUM, 5.5),
+            "MEDIUM": (Severity.MEDIUM, 5.5),
+            "LOW": (Severity.LOW, 3.1),
+        }
+        db_sev = str((vuln.get("database_specific") or {}).get("severity") or "").strip().upper()
+        sev, cvss = sev_map.get(db_sev, (Severity.HIGH, 7.0))
+
+        fixed_ver = "参阅 OSV 公告"
+        for aff in vuln.get("affected") or []:
+            if not isinstance(aff, dict):
+                continue
+            for rng in aff.get("ranges") or []:
+                if not isinstance(rng, dict):
+                    continue
+                for ev in rng.get("events") or []:
+                    if isinstance(ev, dict) and ev.get("fixed"):
+                        fixed_ver = str(ev["fixed"]).strip()
+                        break
+                if fixed_ver != "参阅 OSV 公告":
+                    break
+            if fixed_ver != "参阅 OSV 公告":
+                break
+
+        cve_alias = vid
+        for alias in vuln.get("aliases") or []:
+            if isinstance(alias, str) and alias.upper().startswith("CVE-"):
+                cve_alias = alias.upper()
+                break
+        return sev, cvss, fixed_ver, cve_alias
