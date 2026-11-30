@@ -1119,3 +1119,20 @@
 - 新增 `tests/test_v74_semgrep_deserialization_sinks.py`（1 项回归测试），全量单测增至 **212 / 212 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #67 — 2026-11-30 10:37–10:43
+
+### 对标产品与可取之处
+- **Socket.dev / Snyk**（Lockfile 供应链投毒防护）：不仅审计 npm v2/v3 `package-lock.json` 的 `packages` 区块，还应递归审计遗留 v1 `dependencies` 区块中的 `http://`、`git://`、`git+http://` 明文非加密传输源与缺失/弱 `sha1` 完整性校验。
+
+### 核心修复与优化
+1. **`package-lock.json` v1 锁文件与明文 Git 源投毒检测增强（`openguard/scanners/install_script_scanner.py`）**：
+   - 增强 `_scan_package_lock_integrity()` 递归审计 npm v1 `dependencies` 锁文件条目；
+   - 新增 `git://` 与 `git+http://` 明文 Git 传输依赖源告警（`OG-SUP-LOCK-001`）。
+
+### 验证结果
+- 新增 `tests/test_v75_lockfile_v1_and_insecure_git.py`（1 项回归测试），全量单测增至 **213 / 213 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

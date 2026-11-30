@@ -317,31 +317,46 @@ class InstallScriptScanner:
         ]
 
     def _scan_package_lock_integrity(self, fpath: Path, rel: str) -> List[VulnerabilityFinding]:
-        """Audit `package-lock.json` for lockfile injection (http:// downgrade or missing/weak sha1 integrity)."""
+        """Audit `package-lock.json` (v1/v2/v3) for lockfile injection (http/git downgrade or missing/weak sha1 integrity)."""
         try:
             data = json.loads(fpath.read_text(encoding="utf-8", errors="replace"))
         except Exception:
             return []
-        packages = data.get("packages")
-        if not isinstance(packages, dict):
+        if not isinstance(data, dict):
             return []
 
         findings: List[VulnerabilityFinding] = []
         http_pkgs: List[str] = []
         weak_int_pkgs: List[str] = []
 
-        for pkg_path, info in packages.items():
-            if not pkg_path or not isinstance(info, dict) or info.get("link"):
-                continue
+        def _check_entry(name: str, info: dict) -> None:
             resolved = str(info.get("resolved") or "").strip()
             integrity = str(info.get("integrity") or "").strip()
-            name = pkg_path.split("node_modules/")[-1]
-
-            if resolved.lower().startswith("http://"):
+            low_res = resolved.lower()
+            if low_res.startswith(("http://", "git://", "git+http://")):
                 http_pkgs.append(f"{name} ({resolved[:60]})")
-            elif resolved.lower().startswith("https://"):
+            elif low_res.startswith("https://"):
                 if not integrity or integrity.lower().startswith("sha1-"):
                     weak_int_pkgs.append(name)
+
+        packages = data.get("packages")
+        if isinstance(packages, dict):
+            for pkg_path, info in packages.items():
+                if not pkg_path or not isinstance(info, dict) or info.get("link"):
+                    continue
+                _check_entry(pkg_path.split("node_modules/")[-1], info)
+
+        def _walk_v1_deps(deps: dict) -> None:
+            for name, info in deps.items():
+                if not isinstance(info, dict):
+                    continue
+                _check_entry(str(name), info)
+                nested = info.get("dependencies")
+                if isinstance(nested, dict):
+                    _walk_v1_deps(nested)
+
+        if not packages and isinstance(data.get("dependencies"), dict):
+            _walk_v1_deps(data["dependencies"])
 
         if http_pkgs:
             findings.append(

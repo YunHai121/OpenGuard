@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Socket.dev / Snyk 增强 `package-lock.json` v1 锁文件与明文 Git 源投毒检测（Round #67）**：
+  - 修复 `InstallScriptScanner._scan_package_lock_integrity()` 仅扫描 v2/v3 `"packages"` 导致遗漏 npm v1 `"dependencies"` 锁文件投毒的缺陷；
+  - 新增 `git://` 与 `git+http://` 明文 Git 传输依赖源告警（`OG-SUP-LOCK-001`）。
 - **对标 Semgrep / Bandit / GuardDog 扩展 Python 不安全反序列化 SAST 规则（Round #66）**：
   - 在 `CodeSecurityScanner._scan_python_ast()` 扩展 `OG-SAST-PY-002` 覆盖 `dill.loads/load`、`cloudpickle.loads/load`、`jsonpickle.decode` 与 `joblib.load`，并扩展 `OG-SAST-PY-003` 覆盖 `yaml.unsafe_load()`。
 - **对标 Gitleaks / TruffleHog 新增 CI/密钥管理平台高信号凭据规则（Round #65）**：
