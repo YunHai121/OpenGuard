@@ -28,11 +28,14 @@ MCP_PROTOCOL_VERSION = "2024-11-05"
 
 # Common AI-hallucinated ("slopsquatting") package naming patterns
 SLOPSQUAT_SUSPICIOUS_RE = re.compile(
-    r"(?:^python[-_](?:utils|helpers|tools|common|core|sdk|client|api)$|"
+    r"(?:^(?:python|python3)[-_](?:utils|helpers|tools|common|core|sdk|client|api)$|"
     r"^(?:py|node|js|go)[-_](?:helper|util|common|core|security|auth)$|"
-    r"-(?:official|sdk-official|pro-utils|helper-lib)$)",
+    r"-(?:official|sdk-official|pro-utils|helper-lib|(?:chatgpt|gpt4|claude|llm)[-_](?:helper|sdk|client|utils))$)",
     re.I,
 )
+
+# Shell metacharacters / CLI flag injection in package specifiers
+UNSAFE_PKG_SPEC_RE = re.compile(r"[\s;&|`$<>()\\'\"!]")
 
 MCP_TOOLS: List[Dict[str, Any]] = [
     {
@@ -193,6 +196,18 @@ def _handle_tool_call(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
         eco = str(arguments.get("ecosystem", "PyPI"))
         ver = str(arguments.get("version", "unspecified"))
         offline = bool(arguments.get("offline", True))
+
+        if not pkg or pkg.startswith("-") or UNSAFE_PKG_SPEC_RE.search(pkg):
+            return {
+                "package_name": pkg,
+                "ecosystem": eco,
+                "version": ver,
+                "risk_level": "BLOCK",
+                "slopsquatting_warning": (
+                    f"包名 `{pkg}` 包含非法空白、Shell 元字符或前导 `-` 参数注入特征，严禁直接传入包管理器执行。"
+                ),
+                "findings": [],
+            }
 
         comp = DependencyComponent(name=pkg, version=ver, ecosystem=eco, source_file="mcp-pre-install", direct=True)
         findings = VulnScanner(offline=offline).scan_components([comp])

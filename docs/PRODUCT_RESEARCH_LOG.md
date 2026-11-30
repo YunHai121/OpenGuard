@@ -1531,3 +1531,20 @@
 - 新增 `tests/test_v98_aibom_models_and_formats.py`（1 项回归测试），全量单测增至 **257 / 257 通过**（113.214s）；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #91 — MCP AI 编程助手包安全预检注入防护与 Slopsquatting 扩展（2026-11-30）
+
+### 对标产品与可取之处
+- **Socket.dev / GuardDog / Snyk MCP**（AI Agent 安装前包安全防线）：AI 编程助手调用包安全校验工具时，除了常规 CVE 与仿冒包比对，还必须拦截含 Shell 元字符、空白或前导 `-` CLI 参数注入的恶意包名（避免直接返回 `SAFE`），并持续覆盖 `python3-*` 与主流大模型后缀型幻觉包（Slopsquatting）。
+
+### 核心修复与优化
+1. **MCP `check_package_safety` 防线加固（`openguard/mcp_server.py`）**：
+   - 新增 `UNSAFE_PKG_SPEC_RE` 拦截含空白、Shell 元字符或前导 `-` 参数注入的包名及空包名，直接返回 `risk_level: "BLOCK"`；
+   - 扩展 `SLOPSQUAT_SUSPICIOUS_RE` 覆盖 `python3-*` 及 `-chatgpt/gpt4/claude/llm-helper/sdk/client/utils` 命名模式。
+
+### 验证结果
+- 新增 `tests/test_v99_mcp_package_guardrail_injection.py`（2 项回归测试），全量单测增至 **259 / 259 通过**（112.278s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

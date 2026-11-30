@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Socket.dev / GuardDog / Snyk MCP 加固 AI 编程助手包安全预检防线（Round #91）**：
+  - `openguard/mcp_server.py`：在 `check_package_safety` 中新增 Shell 元字符/空格与前导 `-` CLI 参数注入拦截（如 `requests; curl ...`、`--extra-index-url=...`、空包名均直接返回 `BLOCK`）；扩展 `SLOPSQUAT_SUSPICIOUS_RE` 覆盖 `python3-*` 及 `-chatgpt/gpt4/claude/llm-helper/sdk` 等 AI 幻觉包命名模式。
+  - 新增回归测试 `tests/test_v99_mcp_package_guardrail_injection.py`（2 个测试用例）。
 - **对标 OWASP CycloneDX 1.6 ML-BOM / cdxgen / ModelScan 扩展 AIBOM 模型权重与大模型供应商识别（Round #90）**：
   - `openguard/aibom.py`：在 `MODEL_WEIGHT_FORMATS` 中补充 `.pth`（PyTorch/Pickle）与 `.keras`（Keras）权重格式识别；在 `LLM_MODEL_ID_RE` 与 `_infer_provider()` 中补充 `ernie-*`（Baidu ERNIE）、`hunyuan-*`（Tencent Hunyuan）、`yi-*`（01.AI）、`gemma-*`（Google）、`phi-*`（Microsoft）、`codestral-*`（Mistral AI）与 `nova-*`（AWS Bedrock）主流大模型标识与厂商归属映射。
   - 新增回归测试 `tests/test_v98_aibom_models_and_formats.py`（1 个测试用例）。
