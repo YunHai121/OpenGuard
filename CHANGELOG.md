@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 EU CRA / NIST SSDF / OWASP SCVS 加固合规门禁对未知可达性严重漏洞的阻断与 VEX 统计（Round #93）**：
+  - `openguard/compliance.py`：修复跨语言项目（如 Go/Rust/Java）中 `reachability_level="unknown"` 且非 `P0`/`KEV` 的 `CRITICAL` 级 CVE 意外绕过 `OG-CMP-02` 门禁的漏洞（仅 `unreachable` 可豁免）；在 `vex_summary` 中补充 `in_triage_unknown` 计数使 VEX 四分桶之和严格等于 `total_cves`；在 `render_compliance_markdown()` 中对证据列 `|` 与换行进行转义防止表格错位。
+  - 新增回归测试 `tests/test_v101_compliance_unknown_critical_and_vex.py`（1 个测试用例）。
 - **对标 Biome / Ruff / Trivy / uv 扩展 DX 仓库技术栈探测并加固文件系统异常防护（Round #92）**：
   - `openguard/dx.py`：在 `detect_repo_stack()` 中扩展 `manifest_map` 支持 `Pipfile`、`Pipfile.lock`、`pdm.lock`、`bun.lock`、`bun.lockb`、`build.gradle`、`build.gradle.kts` 与 `compose.yaml`；扩展 AI 配置探测覆盖 `.windsurfrules`、`GEMINI.md`、`cline_mcp_settings.json` 与 `windsurf_mcp_config.json`；为 `.github/workflows` 遍历与 `.git/hooks/pre-commit` 读取补充 `OSError` 容错防护。
   - 新增回归测试 `tests/test_v100_dx_stack_manifests_and_oserror.py`（2 个测试用例）。

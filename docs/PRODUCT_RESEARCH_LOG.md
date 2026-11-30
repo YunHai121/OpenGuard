@@ -1566,3 +1566,21 @@
 - 新增 `tests/test_v100_dx_stack_manifests_and_oserror.py`（2 项回归测试），全量单测增至 **261 / 261 通过**（113.713s）；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #93 — 合规门禁未知可达性严重漏洞阻断与 VEX 统计完善（2026-11-30）
+
+### 对标产品与可取之处
+- **EU CRA / NIST SSDF / OWASP SCVS**（严格漏洞可利用性门禁与 VEX 闭环）：在跨语言项目中，未被调用图证明为 `unreachable` 的 `CRITICAL` 漏洞（如 `reachability_level="unknown"`）不应因未标记 `P0`/`KEV` 而绕过合规阻断；同时 VEX 研判汇总应显式统计 `in_triage_unknown` 保证四分桶总和一致。
+
+### 核心修复与优化
+1. **合规映射引擎加固（`openguard/compliance.py`）**：
+   - 修复 `OG-CMP-02` 遗漏 `reachability_level != "unreachable"` 且 `severity == CRITICAL` 漏洞的问题；
+   - 在 `vex_summary` 新增 `in_triage_unknown` 字段；
+   - 在 `render_compliance_markdown()` 中对证据列 `|` 与换行进行转义，防止 Markdown 表格列错位。
+
+### 验证结果
+- 新增 `tests/test_v101_compliance_unknown_critical_and_vex.py`（1 项回归测试），全量单测增至 **262 / 262 通过**（112.837s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

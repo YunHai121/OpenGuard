@@ -29,6 +29,7 @@ def evaluate_compliance(report: AuditReport) -> Dict[str, Any]:
     ]
     call_reachable_cves = [v for v in cve_findings if v.reachability_level == "call_reachable"]
     import_only_cves = [v for v in cve_findings if v.reachability_level == "import_only"]
+    unknown_cves = [v for v in cve_findings if v.reachability_level not in ("call_reachable", "import_only", "unreachable")]
     unreachable_cves = [v for v in cve_findings if v.reachability_level == "unreachable"]
     kev_or_p0_cves = [
         v
@@ -36,6 +37,7 @@ def evaluate_compliance(report: AuditReport) -> Dict[str, Any]:
         if v.in_cisa_kev
         or v.priority_tier == "P0"
         or (v.reachability_level == "call_reachable" and _val(v.severity).upper() in ("CRITICAL", "HIGH"))
+        or (v.reachability_level != "unreachable" and _val(v.severity).upper() == "CRITICAL")
     ]
 
     supply_attacks = [
@@ -196,6 +198,7 @@ def evaluate_compliance(report: AuditReport) -> Dict[str, Any]:
             "total_cves": len(cve_findings),
             "exploitable_call_reachable": len(call_reachable_cves),
             "in_triage_import_only": len(import_only_cves),
+            "in_triage_unknown": len(unknown_cves),
             "not_affected_unreachable": len(unreachable_cves),
         },
         "controls": controls,
@@ -218,8 +221,9 @@ def render_compliance_markdown(data: Dict[str, Any]) -> str:
     ]
     for c in data["controls"]:
         badge = "**PASS**" if c["passed"] else "**FAIL**"
+        ev = str(c["evidence"]).replace("\r", " ").replace("\n", " ").replace("|", "\\|")
         lines.append(
-            f"| `{c['id']}` | {c['name']} | {c['eu_cra']} | {c['nist_ssdf']} | {c['owasp_scvs']} | {badge} | {c['evidence']} |"
+            f"| `{c['id']}` | {c['name']} | {c['eu_cra']} | {c['nist_ssdf']} | {c['owasp_scvs']} | {badge} | {ev} |"
         )
     failed = [c for c in data["controls"] if not c["passed"]]
     if failed:
