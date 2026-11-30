@@ -207,6 +207,13 @@ class DependencyParser:
                 for group_deps in opt.values():
                     if isinstance(group_deps, list):
                         deps.extend(group_deps)
+        dep_groups = data.get("dependency-groups", {}) or {}
+        if isinstance(dep_groups, dict):
+            for group_deps in dep_groups.values():
+                if isinstance(group_deps, list):
+                    for entry in group_deps:
+                        if isinstance(entry, str):
+                            deps.append(entry)
 
         poetry_deps = data.get("tool", {}).get("poetry", {}).get("dependencies", {})
         if isinstance(poetry_deps, dict):
@@ -305,24 +312,37 @@ class DependencyParser:
 
         deps = data.get("dependencies")
         if isinstance(deps, dict):
-            for name, info in deps.items():
-                if not isinstance(info, dict):
-                    continue
-                ver = str(info.get("version", "unspecified"))
-                comp = upsert(
-                    DependencyComponent(
-                        name=name,
-                        version=ver,
-                        ecosystem="npm",
-                        source_file=rel,
-                        direct=True,
+            def _walk_v1_deps(
+                dep_map: Dict[str, Any],
+                parent_name: Optional[str],
+                is_direct: bool,
+            ) -> None:
+                for name, info in dep_map.items():
+                    if not isinstance(info, dict):
+                        continue
+                    ver = str(info.get("version", "unspecified"))
+                    upsert(
+                        DependencyComponent(
+                            name=name,
+                            version=ver,
+                            ecosystem="npm",
+                            source_file=rel,
+                            direct=is_direct and not bool(info.get("dev", False) and parent_name is not None),
+                        )
                     )
-                )
-                edges.append((proj, comp.name))
-                reqs = info.get("requires", {})
-                if isinstance(reqs, dict):
-                    for child in reqs.keys():
-                        edges.append((comp.name, child))
+                    if parent_name:
+                        edges.append((parent_name, name))
+                    else:
+                        edges.append((proj, name))
+                    requires = info.get("requires")
+                    if isinstance(requires, dict):
+                        for req_name in requires:
+                            edges.append((name, str(req_name)))
+                    nested = info.get("dependencies")
+                    if isinstance(nested, dict):
+                        _walk_v1_deps(nested, name, False)
+
+            _walk_v1_deps(deps, None, True)
 
     def _parse_go_mod(self, fpath: Path, rel: str, upsert, proj: str, edges, graph) -> None:
         in_require = False

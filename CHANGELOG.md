@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 OSV-Scanner / Trivy / Syft 完善依赖解析器对 PEP 735 与 npm v1 嵌套锁文件的支持（Round #84）**：
+  - `openguard/scanners/dependency_parser.py`：在 `_parse_pyproject_toml()` 中新增 PEP 735 `[dependency-groups]` 表解析（忽略 `{include-group = ...}` 字典项并提取全部字符串依赖声明）；在 `_parse_package_lock()` 中重构 npm `lockfileVersion: 1` 解析为递归 `_walk_v1_deps()`，完整提取嵌套 `dependencies`（标记 `direct=False`）及 `requires` 传递依赖边。
+  - 新增回归测试 `tests/test_v92_dependency_pep735_and_v1_lock.py`（2 个测试用例）。
 - **对标 OSV-Scanner / Trivy / Socket.dev 优化 OSV 漏洞元数据解析与仿冒包检测（Round #83）**：
   - 在 `VulnScanner._query_osv_batch()` 新增 `_extract_osv_metadata()`，精确解析 OSV 响应中的 `database_specific.severity`（映射 `CRITICAL`/`HIGH`/`MEDIUM`/`LOW`）、`affected[].ranges[].events[].fixed` 修复版本及 `aliases` CVE 别名（联动 CISA KEV 与 EPSS 评分）；
   - 扩充 `POPULAR_PACKAGES_FOR_TYPOSQUAT` 高频投毒目标清单（新增 `boto3`、`botocore`、`transformers`、`langchain`、`colorama`、`cross-env`、`node-fetch`、`ua-parser-js`、`rimraf` 等）。

@@ -1406,3 +1406,20 @@
 - 新增 `tests/test_v91_vuln_osv_severity_fixed_typosquat.py`（2 项回归测试），全量单测增至 **246 / 246 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #84 — 依赖解析器 PEP 735 与 npm v1 嵌套锁文件支持（2026-11-30）
+
+### 对标产品与可取之处
+- **OSV-Scanner / Trivy / Syft**（现代依赖分组标准与历史嵌套锁文件递归解析）：支持 Python PEP 735 `[dependency-groups]`（区分 `{include-group = ...}` 引用与字符串依赖声明），并对 npm `lockfileVersion: 1` `package-lock.json` 递归展开嵌套 `dependencies` 与 `requires` 依赖图，避免遗漏深层传递依赖与版本冲突风险。
+
+### 核心修复与优化
+1. **依赖解析器多生态深度增强（`openguard/scanners/dependency_parser.py`）**：
+   - 在 `_parse_pyproject_toml()` 中新增 PEP 735 `[dependency-groups]` 解析，提取全部字符串依赖项并跳过 `{include-group = ...}` 字典项；
+   - 在 `_parse_package_lock()` 中以递归 `_walk_v1_deps()` 替换原先扁平循环，完整提取 npm v1 嵌套 `dependencies`（标记 `direct=False`）及 `requires` / 项目根边。
+
+### 验证结果
+- 新增 `tests/test_v92_dependency_pep735_and_v1_lock.py`（2 项回归测试），全量单测增至 **248 / 248 通过**（115.870s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
