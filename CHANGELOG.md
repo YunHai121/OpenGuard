@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Socket.dev / Datadog GuardDog 扩展 `yarn.lock`、`pnpm-lock.yaml` 锁文件投毒与 `setup.py` 原语检测（Round #75）**：
+  - 在 `InstallScriptScanner` 新增 `_scan_text_lockfile_integrity()`，检出 `yarn.lock` 与 `pnpm-lock.yaml` 中的明文 `http://` / `git://` / `git+http://` 下载源（`OG-SUP-LOCK-001`）及弱 `sha1-` 完整性摘要（`OG-SUP-LOCK-002`）；
+  - 在 `_scan_setup_py()` 扩充 `subprocess.check_call`、`subprocess.check_output`、`ctypes.CDLL`、`__import__` 与 `compile` 高危安装期调用识别。
 - **对标 Semgrep JS / GitHub CodeQL 增强 JS/TS 跨语句污点分析与 React/Next.js 覆盖（Round #74）**：
   - 在 `JSTaintAnalyzer` 新增 Next.js App Router（`req.nextUrl.searchParams.get`、箭头函数作用域边界）与 Koa（`ctx.query`/`ctx.request.body`）污点源支持；
   - 扩展 `OG-TAINT-JS-001` 覆盖 `spawn`/`spawnSync`/`execFile(..., { shell: true })`、`OG-TAINT-JS-002` 覆盖 `dangerouslySetInnerHTML`/`outerHTML`/`insertAdjacentHTML`、`OG-TAINT-JS-004` 覆盖 `fs.promises.*` 与 `res.sendFile`/`res.download`，并新增 `OG-TAINT-JS-006`（`CWE-94`，`eval`/`new Function`/`vm.runIn*Context` 动态代码执行）。

@@ -1254,3 +1254,20 @@
 - 新增 `tests/test_v82_js_taint_nextjs_shell_eval.py`（3 项回归测试），全量单测增至 **230 / 230 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #75 — 2026-11-30 13:13–13:17
+
+### 对标产品与可取之处
+- **Socket.dev / Datadog GuardDog**（多包管理器锁文件完整性与安装钩子投毒检测）：将锁文件降级/明文源审计从 `package-lock.json` 扩展至 `yarn.lock` 与 `pnpm-lock.yaml`（拦截 `http://`、`git://`、`git+http://` 与弱 `sha1-` 校验），并在 `setup.py` AST 中补充 `subprocess.check_call`/`check_output`、`ctypes.CDLL`、`__import__`、`compile` 识别。
+
+### 核心修复与优化
+1. **锁文件投毒与 `setup.py` 原语检测增强（`openguard/scanners/install_script_scanner.py`）**：
+   - 新增 `_scan_text_lockfile_integrity()` 审计 `yarn.lock` 与 `pnpm-lock.yaml` 明文传输源（`OG-SUP-LOCK-001`）与弱 `sha1-` 完整性摘要（`OG-SUP-LOCK-002`）；
+   - 在 `_scan_setup_py()` 扩充 `subprocess.check_call`/`check_output`、`ctypes.CDLL`、`__import__`、`compile` 高危安装期调用。
+
+### 验证结果
+- 新增 `tests/test_v83_lockfile_yarn_pnpm_and_setup.py`（2 项回归测试），全量单测增至 **232 / 232 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

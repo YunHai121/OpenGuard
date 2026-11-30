@@ -134,6 +134,8 @@ class InstallScriptScanner:
                     findings.extend(self._scan_package_json(fpath, rel, root))
                 elif low == "package-lock.json":
                     findings.extend(self._scan_package_lock_integrity(fpath, rel))
+                elif low in ("yarn.lock", "pnpm-lock.yaml"):
+                    findings.extend(self._scan_text_lockfile_integrity(fpath, rel, low))
                 elif low == "setup.py":
                     findings.extend(self._scan_setup_py(fpath, rel))
                 elif low.endswith(".pth"):
@@ -404,6 +406,67 @@ class InstallScriptScanner:
 
         return findings
 
+    def _scan_text_lockfile_integrity(self, fpath: Path, rel: str, lock_name: str) -> List[VulnerabilityFinding]:
+        """Audit `yarn.lock` and `pnpm-lock.yaml` for plaintext http/git sources or weak sha1 integrity."""
+        try:
+            content = fpath.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return []
+
+        insecure_urls: List[str] = []
+        weak_sha1 = False
+        for m in re.finditer(r"(?:resolved|tarball)\s*[:=]?\s*['\"]?((?:http|git|git\+http)://[^\s'\"#]+)", content, re.I):
+            url = m.group(1)
+            if url not in insecure_urls:
+                insecure_urls.append(url[:80])
+        if re.search(r"integrity\s*[:=]?\s*['\"]?sha1-", content, re.I):
+            weak_sha1 = True
+
+        findings: List[VulnerabilityFinding] = []
+        if insecure_urls:
+            findings.append(
+                VulnerabilityFinding(
+                    id="OG-SUP-LOCK-001",
+                    component_name=rel,
+                    component_version=lock_name,
+                    ecosystem="npm",
+                    severity=Severity.CRITICAL,
+                    cvss_score=9.1,
+                    summary=f"锁文件 `{rel}` 包含明文 HTTP / Git 包下载地址，存在中间人篡改与锁文件投毒风险：{', '.join(insecure_urls[:4])}。",
+                    fixed_version=f"切换为 HTTPS 官方源并重新生成 {lock_name}",
+                    source="install_script",
+                    source_file=rel,
+                    category=FindingCategory.SUPPLY_CHAIN_SCRIPT,
+                    remediation=f"核查并清除 `{rel}` 中的非加密依赖源，使用受信任 HTTPS 镜像重新锁定依赖。",
+                    reachable=True,
+                    reachability_level="call_reachable",
+                    priority_tier="P0",
+                    import_locations=[rel],
+                )
+            )
+        if weak_sha1:
+            findings.append(
+                VulnerabilityFinding(
+                    id="OG-SUP-LOCK-002",
+                    component_name=rel,
+                    component_version=lock_name,
+                    ecosystem="npm",
+                    severity=Severity.HIGH,
+                    cvss_score=7.8,
+                    summary=f"锁文件 `{rel}` 包含弱 `sha1` 完整性校验摘要，存在哈希碰撞与包替换风险。",
+                    fixed_version=f"升级包管理器重新生成带 sha512 integrity 的 {lock_name}",
+                    source="install_script",
+                    source_file=rel,
+                    category=FindingCategory.SUPPLY_CHAIN_SCRIPT,
+                    remediation=f"使用现代 Yarn/pnpm 重新生成包含 `sha512-...` 的 `{rel}`。",
+                    reachable=True,
+                    reachability_level="call_reachable",
+                    priority_tier="P1",
+                    import_locations=[rel],
+                )
+            )
+        return findings
+
     def _scan_setup_py(self, fpath: Path, rel: str) -> List[VulnerabilityFinding]:
         try:
             content = fpath.read_text(encoding="utf-8", errors="replace")
@@ -425,9 +488,14 @@ class InstallScriptScanner:
                     "subprocess.run",
                     "subprocess.Popen",
                     "subprocess.call",
+                    "subprocess.check_call",
+                    "subprocess.check_output",
                     "urllib.request.urlopen",
                     "urllib.request.urlretrieve",
                     "socket.socket",
+                    "ctypes.CDLL",
+                    "__import__",
+                    "compile",
                     "exec",
                     "eval",
                 ):
