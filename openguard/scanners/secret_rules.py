@@ -678,6 +678,33 @@ def build_builtin_secret_rules() -> List[SecretRule]:
             min_entropy=3.4,
             remediation="立即通过 `vault token revoke` 撤销泄露的 Vault Token 并检查审计日志。",
         ),
+        SecretRule(
+            rule_id="OG-SEC-054",
+            name="PyPI API Token",
+            pattern=re.compile(r"\b(pypi-AgE[A-Za-z0-9_\-]{40,200})\b"),
+            severity=Severity.CRITICAL,
+            category_tag="package_registry",
+            min_entropy=3.6,
+            remediation="立即在 PyPI Account Settings 吊销该 API Token，改用 OIDC Trusted Publishers 发布包。",
+        ),
+        SecretRule(
+            rule_id="OG-SEC-055",
+            name="Grafana Service Account Token",
+            pattern=re.compile(r"\b(glsa_[A-Za-z0-9]{32}_[a-f0-9]{8})\b"),
+            severity=Severity.HIGH,
+            category_tag="cloud",
+            min_entropy=3.6,
+            remediation="立即在 Grafana Administration -> Service Accounts 中撤销并轮换该 Token。",
+        ),
+        SecretRule(
+            rule_id="OG-SEC-056",
+            name="Postman API Key",
+            pattern=re.compile(r"\b(PMAK-[a-f0-9]{24}-[a-f0-9]{34})\b"),
+            severity=Severity.HIGH,
+            category_tag="cloud",
+            min_entropy=3.3,
+            remediation="立即在 Postman API Keys 设置页吊销该 Key，防止接口集合与环境变量泄露。",
+        ),
         # --- 6. PII & Campus/Enterprise Sensitive Data (4 rules) ---
         SecretRule(
             rule_id="OG-PII-001",

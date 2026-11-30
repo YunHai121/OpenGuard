@@ -1271,3 +1271,19 @@
 - 新增 `tests/test_v83_lockfile_yarn_pnpm_and_setup.py`（2 项回归测试），全量单测增至 **232 / 232 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #76 — 2026-11-30 13:33–13:37
+
+### 对标产品与可取之处
+- **Gitleaks / TruffleHog**（高信号前缀凭据规则）：补充现代 Python 包发布凭据（PyPI `pypi-AgE...`）、可观测性服务令牌（Grafana `glsa_...`）与 API 平台密钥（Postman `PMAK-...`），确保高准确度、零误报拦截。
+
+### 核心修复与优化
+1. **包仓库与监控/API 平台高信号凭据规则扩展（`openguard/scanners/secret_rules.py`）**：
+   - 新增 `OG-SEC-054`（PyPI API Token `pypi-AgE...`）、`OG-SEC-055`（Grafana Service Account Token `glsa_...`）与 `OG-SEC-056`（Postman API Key `PMAK-...`），内置规则库扩充至 60 条。
+
+### 验证结果
+- 新增 `tests/test_v84_gitleaks_pypi_grafana_postman.py`（1 项回归测试），全量单测增至 **233 / 233 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

@@ -5,6 +5,8 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Gitleaks / TruffleHog 新增包仓库与监控/API 平台高信号凭据规则（Round #76）**：
+  - 在 `secret_rules.py` 新增 `OG-SEC-054`（PyPI API Token `pypi-AgE...`）、`OG-SEC-055`（Grafana Service Account Token `glsa_...`）与 `OG-SEC-056`（Postman API Key `PMAK-...`），内置密钥规则库扩充至 60 条。
 - **对标 Socket.dev / Datadog GuardDog 扩展 `yarn.lock`、`pnpm-lock.yaml` 锁文件投毒与 `setup.py` 原语检测（Round #75）**：
   - 在 `InstallScriptScanner` 新增 `_scan_text_lockfile_integrity()`，检出 `yarn.lock` 与 `pnpm-lock.yaml` 中的明文 `http://` / `git://` / `git+http://` 下载源（`OG-SUP-LOCK-001`）及弱 `sha1-` 完整性摘要（`OG-SUP-LOCK-002`）；
   - 在 `_scan_setup_py()` 扩充 `subprocess.check_call`、`subprocess.check_output`、`ctypes.CDLL`、`__import__` 与 `compile` 高危安装期调用识别。
