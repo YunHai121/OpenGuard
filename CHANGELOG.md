@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 OSV-Scanner Guided Remediation / Renovate / Dependabot 优化依赖自动升级器边界与区间解析（Round #87）**：
+  - `openguard/remediation/dep_remediator.py`：修复 `_upgrade_requirements_txt()` 中 `requests>=2.28.0,<3.0` 等带逗号上界约束时 `old_ver` 误吞 `,<3.0` 导致版本比较失真及上界丢失的缺陷；修复 `_upgrade_pyproject_toml()` 无法匹配带 `,` 上界或 `;` 环境标记依赖字符串的缺陷并完整保留后缀约束；`_upgrade_package_json()` 补充 `optionalDependencies` 与 `overrides` 升级支持。
+  - 新增回归测试 `tests/test_v95_dep_remediator_bounds_and_markers.py`（2 个测试用例）。
 - **对标 Gitleaks / TruffleHog / Snyk 加固自动密钥修复器（SecretRemediator）语法安全性（Round #86）**：
   - `openguard/remediation/secret_remediator.py`：修复 Python `f"..."` / `r"..."` 前缀字面量替换后残留前缀导致 `SyntaxError` 的隐患；JS/TS 替换表达式外层增加括号 `(process.env.VAR || "")` 避免 `+` 拼接时的运算符优先级错误；`_make_env_var_name()` 支持连字符键名（如 `stripe-secret` -> `STRIPE_SECRET`）；扩展 `SUPPORTED_EXTS` 覆盖 `.mjs`/`.cjs`/`.mts`/`.cts`/`.toml`/`.ini`/`.cfg`，并跳过已使用 `os.environ` 的行。
   - 新增回归测试 `tests/test_v94_secret_remediator_syntax_and_mjs.py`（2 个测试用例）。

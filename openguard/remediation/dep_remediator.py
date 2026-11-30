@@ -208,7 +208,7 @@ class DependencyRemediator:
         breaking: List[str] = []
         skipped: List[str] = []
         pat = re.compile(
-            r"^(\s*)([A-Za-z0-9][A-Za-z0-9._\-]*)(\[[^\]]+\])?\s*(===|==|~=|>=|<=|>|<)?\s*([^\s;,#]+)?(.*)$"
+            r"^(\s*)([A-Za-z0-9][A-Za-z0-9._\-]*)(\[[^\]]+\])?\s*(===|==|~=|>=|<=|>|<)?\s*([^\s;,#<>=!~]+)?(.*)$"
         )
         for line in text.splitlines(keepends=True):
             raw_no_nl = line.rstrip("\r\n")
@@ -255,7 +255,7 @@ class DependencyRemediator:
             if not pkg_pat:
                 continue
             pat = re.compile(
-                rf'(["\'])({pkg_pat}(?:\[[^\]]+\])?\s*(?:==|>=|~=)\s*)([^"\';,\s]+)(["\'])',
+                rf'(["\'])({pkg_pat}(?:\[[^\]]+\])?\s*(?:==|>=|~=)\s*)([^"\';,\s]+)(\s*[,;][^"\']*)?(["\'])',
                 re.I,
             )
 
@@ -270,7 +270,8 @@ class DependencyRemediator:
                 changed.append(f"{pkg_low}: {old_v} -> {fixed}")
                 if is_maj:
                     breaking.append(f"[BREAKING MAJOR] {pkg_low}: {old_v} -> {fixed}")
-                return f"{m.group(1)}{m.group(2)}{fixed}{m.group(4)}"
+                tail_part = m.group(4) or ""
+                return f"{m.group(1)}{m.group(2)}{fixed}{tail_part}{m.group(5)}"
 
             updated = pat.sub(_repl, updated)
         return updated, changed, breaking, skipped
@@ -287,7 +288,7 @@ class DependencyRemediator:
         changed: List[str] = []
         breaking: List[str] = []
         skipped: List[str] = []
-        for section in ("dependencies", "devDependencies", "peerDependencies"):
+        for section in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies", "overrides"):
             block = data.get(section)
             if not isinstance(block, dict):
                 continue

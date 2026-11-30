@@ -1461,3 +1461,21 @@
 - 新增 `tests/test_v94_secret_remediator_syntax_and_mjs.py`（2 项回归测试），全量单测增至 **252 / 252 通过**（113.232s）；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #87 — 依赖自动升级器 PEP 508 上界约束、环境标记与 npm optionalDependencies/overrides 支持（2026-11-30）
+
+### 对标产品与可取之处
+- **OSV-Scanner Guided Remediation / Renovate / Dependabot**（精确版本区间更新与全字段覆盖）：自动升级受漏洞影响的依赖时，必须保留 PEP 508 逗号上界（如 `>=2.28.0,<3.0`）和分号环境标记（如 `; python_version >= '3.10'`），并覆盖 npm `optionalDependencies` 与 `overrides` 字段，避免破坏兼容性约束或遗漏可选/覆写依赖。
+
+### 核心修复与优化
+1. **依赖自动升级器增强（`openguard/remediation/dep_remediator.py`）**：
+   - 修复 `_upgrade_requirements_txt()` 中 `old_ver` 正则吞掉 `,` 上界导致版本比较失真及上界丢失的问题；
+   - 修复 `_upgrade_pyproject_toml()` 无法匹配带 `,` 上界或 `;` 环境标记的依赖项并完整保留后缀约束；
+   - `_upgrade_package_json()` 补充 `optionalDependencies` 与 `overrides` 升级支持。
+
+### 验证结果
+- 新增 `tests/test_v95_dep_remediator_bounds_and_markers.py`（2 项回归测试），全量单测增至 **254 / 254 通过**（111.845s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
