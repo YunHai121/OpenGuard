@@ -81,6 +81,13 @@ def create_app(db_path: Optional[Path] = None) -> FastAPI:
     if STATIC_DIR.is_dir():
         fastapi_app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
+    @fastapi_app.middleware("http")
+    async def _no_cache_static(request, call_next):  # type: ignore[no-untyped-def]
+        response = await call_next(request)
+        if request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     @fastapi_app.get("/", response_class=HTMLResponse)
     def serve_index() -> HTMLResponse:
         index_file = STATIC_DIR / "index.html"

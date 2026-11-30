@@ -1009,6 +1009,7 @@ code {
 
 .btn-browse-inline {
   flex-shrink: 0;
+  white-space: nowrap;
   border: 1px solid var(--border-strong);
   background: var(--surface-subtle);
   color: var(--text);
