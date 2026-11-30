@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Checkov / Trivy-Config 增强 Kubernetes 内核权限与 Terraform 独立安全组规则审计（Round #78）**：
+  - 在 `IaCScanner._scan_kubernetes_yaml()` 补充审计 `ephemeralContainers` 及容器 `securityContext.capabilities.add` 高危内核权限（`ALL`/`SYS_ADMIN`/`NET_ADMIN`/`SYS_PTRACE`/`SYS_MODULE`，`OG-IAC-004`）；
+  - 在 `IaCScanner._scan_terraform()` 扩展支持独立 `resource "aws_security_group_rule"` (`type = "ingress"`) 的 `0.0.0.0/0` / `::/0` 公网暴露检测（`OG-IAC-007`），并忽略 `egress` 出站规则。
 - **对标 Zizmor / OpenSSF Scorecard 增强 GitHub Actions 自托管 Runner 与表达式/密钥泄露检测（Round #77）**：
   - 在 `CIWorkflowScanner` 新增 `OG-CI-009`（检出 `runs-on: self-hosted` 持久化执行器暴露风险，对标 Zizmor `self-hosted-runner`）；
   - 扩展 `OG-CI-004` 表达式注入覆盖 `review_comment.body`、`release.name/body/tag_name`、`pull_request.head.repo.full_name` 与 `workflow_run.head_repository.full_name`，并扩展 `OG-CI-008` 覆盖 `echo ${{ secrets.* }}` 与 `env | curl/wget/xxd` 凭据外传。

@@ -1304,3 +1304,20 @@
 - 新增 `tests/test_v85_ci_zizmor_self_hosted_and_injection.py`（1 项回归测试），全量单测增至 **234 / 234 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #78 — 2026-11-30 14:13–14:17
+
+### 对标产品与可取之处
+- **Checkov / Trivy-Config**（云原生 Kubernetes & Terraform 细粒度权限审计）：审计 Kubernetes `ephemeralContainers` 与 `securityContext.capabilities.add` 高危内核权限（Checkov CKV_K8S_25 / Trivy KSV022），并覆盖 Terraform 独立 `aws_security_group_rule` (`type = "ingress"`) 的全网暴露规则（Checkov CKV_AWS_24 / Trivy AVD-AWS-0107）。
+
+### 核心修复与优化
+1. **Kubernetes 内核权限与 Terraform 独立安全组规则审计增强（`openguard/scanners/iac_scanner.py`）**：
+   - 在 `_scan_kubernetes_yaml()` 补充审计 `ephemeralContainers` 及容器 `securityContext.capabilities.add` 高危内核权限（`ALL`/`SYS_ADMIN`/`NET_ADMIN`/`SYS_PTRACE`/`SYS_MODULE`，`OG-IAC-004`）；
+   - 在 `_scan_terraform()` 扩展支持独立 `resource "aws_security_group_rule"` (`type = "ingress"`) 的 `0.0.0.0/0` / `::/0` 公网暴露检测（`OG-IAC-007`），并精确忽略 `egress` 出站规则。
+
+### 验证结果
+- 新增 `tests/test_v86_iac_checkov_k8s_caps_tf_sg_rule.py`（2 项回归测试），全量单测增至 **236 / 236 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

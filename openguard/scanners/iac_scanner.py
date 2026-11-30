@@ -386,6 +386,7 @@ class IaCScanner:
             containers = [
                 *(pod_spec.get("containers") or []),
                 *(pod_spec.get("initContainers") or []),
+                *(pod_spec.get("ephemeralContainers") or []),
             ]
             for c in containers:
                 if not isinstance(c, dict):
@@ -409,6 +410,28 @@ class IaCScanner:
                             remediation="设置 `privileged: false`、`allowPrivilegeEscalation: false` 并 `capabilities.drop: ['ALL']`。",
                         )
                     )
+                caps = sc.get("capabilities") or {}
+                if isinstance(caps, dict) and isinstance(caps.get("add"), list):
+                    dangerous_k8s_caps = [
+                        str(cap).strip().upper()
+                        for cap in caps["add"]
+                        if str(cap).strip().upper() in ("ALL", "SYS_ADMIN", "NET_ADMIN", "SYS_PTRACE", "SYS_MODULE")
+                    ]
+                    if dangerous_k8s_caps:
+                        ln = self._find_line(lines, "add:")
+                        findings.append(
+                            CodeSecurityFinding(
+                                rule_id="OG-IAC-004",
+                                rule_name="Kubernetes Container Dangerous Linux Capabilities",
+                                cwe_id="CWE-250",
+                                severity=Severity.HIGH,
+                                file_path=rel,
+                                line_number=ln,
+                                snippet=f"{cname}: capabilities.add: {', '.join(dangerous_k8s_caps)}",
+                                description=f"容器 `{cname}` 通过 `securityContext.capabilities.add` 授予高危内核权限（{', '.join(dangerous_k8s_caps)}），存在容器逃逸风险（对标 Checkov / Trivy）。",
+                                remediation="在 `capabilities.drop` 配置 `['ALL']` 并移除高危 Capability 授权。",
+                            )
+                        )
                 if sc.get("runAsUser") == 0 or sc.get("runAsNonRoot") is False:
                     ln = self._find_line(lines, "runAs")
                     findings.append(
@@ -430,6 +453,9 @@ class IaCScanner:
         findings: List[CodeSecurityFinding] = []
         in_ingress = False
         brace_depth = 0
+        in_sg_rule = False
+        sg_rule_depth = 0
+        sg_rule_is_ingress = False
 
         for idx, raw in enumerate(content.splitlines(), start=1):
             stripped = raw.strip()
@@ -444,7 +470,19 @@ class IaCScanner:
                 if brace_depth <= 0:
                     in_ingress = False
 
-            if in_ingress and TF_PUBLIC_CIDR_RE.search(raw):
+            if re.match(r'^\s*resource\s+["\']aws_security_group_rule["\']', raw):
+                in_sg_rule = True
+                sg_rule_depth = raw.count("{") - raw.count("}")
+                sg_rule_is_ingress = False
+            elif in_sg_rule:
+                if re.search(r'(?i)\btype\s*=\s*["\']ingress["\']', raw):
+                    sg_rule_is_ingress = True
+                sg_rule_depth += raw.count("{") - raw.count("}")
+                if sg_rule_depth <= 0:
+                    in_sg_rule = False
+                    sg_rule_is_ingress = False
+
+            if (in_ingress or (in_sg_rule and sg_rule_is_ingress)) and TF_PUBLIC_CIDR_RE.search(raw):
                 findings.append(
                     CodeSecurityFinding(
                         rule_id="OG-IAC-007",
