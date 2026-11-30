@@ -1136,3 +1136,20 @@
 - 新增 `tests/test_v75_lockfile_v1_and_insecure_git.py`（1 项回归测试），全量单测增至 **213 / 213 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #68 — 2026-11-30 10:53–10:59
+
+### 对标产品与可取之处
+- **OpenSSF Scorecard**（`Security-Policy`、`CI-Tests` 与社区治理文档规范）：识别 `.gitlab/` 与 `docs/` 下的 `SECURITY.md`/`CONTRIBUTING.md`，避免空 `.github/workflows/` 目录被误判为已配置自动化 CI，并覆盖 Go (`*_test.go`) 与现代 TS/React (`*.test.ts`/`*.spec.js`/`*.test.tsx`/`*.spec.tsx`) 测试命名约定。
+
+### 核心修复与优化
+1. **工程治理体检与多语言测试识别对齐（`openguard/scanners/governance_checker.py`）**：
+   - `OG-GOV-003` / `OG-GOV-005` 扩展识别 `.gitlab/` 与 `docs/` 目录下的 `CONTRIBUTING.md`、`SECURITY.md`（含小写 `security.md`）；
+   - `OG-GOV-008` 补充 Go 与 TS/React 测试文件识别，`OG-GOV-009` 修复空 `.github/workflows/` 目录误判为已配置 CI 的缺陷，并为 `OG-GOV-010` 补充符号链接越界 `ValueError` 防护。
+
+### 验证结果
+- 新增 `tests/test_v76_governance_scorecard_alignment.py`（1 项回归测试），全量单测增至 **214 / 214 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

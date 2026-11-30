@@ -79,7 +79,16 @@ class GovernanceChecker:
         )
 
         # 3. CONTRIBUTING.md
-        has_contrib = any((root / f).is_file() for f in ("CONTRIBUTING.md", "CONTRIBUTING.rst", ".github/CONTRIBUTING.md"))
+        has_contrib = any(
+            (root / f).is_file()
+            for f in (
+                "CONTRIBUTING.md",
+                "CONTRIBUTING.rst",
+                ".github/CONTRIBUTING.md",
+                ".gitlab/CONTRIBUTING.md",
+                "docs/CONTRIBUTING.md",
+            )
+        )
         items.append(
             GovernanceCheckItem(
                 check_id="OG-GOV-003",
@@ -111,7 +120,16 @@ class GovernanceChecker:
         )
 
         # 5. SECURITY.md
-        has_sec = any((root / f).is_file() for f in ("SECURITY.md", ".github/SECURITY.md"))
+        has_sec = any(
+            (root / f).is_file()
+            for f in (
+                "SECURITY.md",
+                "security.md",
+                ".github/SECURITY.md",
+                ".gitlab/SECURITY.md",
+                "docs/SECURITY.md",
+            )
+        )
         items.append(
             GovernanceCheckItem(
                 check_id="OG-GOV-005",
@@ -201,7 +219,11 @@ class GovernanceChecker:
         if not has_tests:
             for _dp, dns, fns in os.walk(root):
                 dns[:] = [d for d in dns if d not in DEFAULT_EXCLUDE_DIRS]
-                if any(fn.startswith("test_") or fn.endswith(("_test.py", ".test.js", ".spec.ts")) for fn in fns):
+                if any(
+                    fn.startswith("test_")
+                    or fn.endswith(("_test.py", "_test.go", ".test.js", ".spec.js", ".test.ts", ".spec.ts", ".test.tsx", ".spec.tsx"))
+                    for fn in fns
+                ):
                     has_tests = True
                     break
         items.append(
@@ -218,11 +240,14 @@ class GovernanceChecker:
         )
 
         # 9. CI/CD pipeline
-        has_ci = (
-            (root / ".github" / "workflows").is_dir()
-            or (root / ".gitlab-ci.yml").is_file()
-            or (root / ".gitee").is_dir()
-        )
+        wf_dir = root / ".github" / "workflows"
+        try:
+            has_gh_wf = wf_dir.is_dir() and any(
+                p.is_file() and p.suffix.lower() in (".yml", ".yaml") for p in wf_dir.iterdir()
+            )
+        except OSError:
+            has_gh_wf = False
+        has_ci = has_gh_wf or (root / ".gitlab-ci.yml").is_file() or (root / ".gitee").is_dir()
         items.append(
             GovernanceCheckItem(
                 check_id="OG-GOV-009",
@@ -247,7 +272,7 @@ class GovernanceChecker:
                 try:
                     if fp.stat().st_size > 5 * 1024 * 1024:
                         large_files.append(fp.relative_to(root).as_posix())
-                except OSError:
+                except (OSError, ValueError):
                     continue
         vcs_ok = has_git and not large_files
         items.append(

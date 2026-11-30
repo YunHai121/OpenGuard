@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 OpenSSF Scorecard 对齐工程治理体检与多语言测试识别（Round #68）**：
+  - 在 `GovernanceChecker.check_repository()` 扩展识别 `.gitlab/SECURITY.md`、`docs/SECURITY.md`、`.gitlab/CONTRIBUTING.md`、`docs/CONTRIBUTING.md`；
+  - 扩展 `OG-GOV-008` 识别 Go（`*_test.go`）与 TS/React（`*.test.ts`/`*.spec.js`/`*.test.tsx`/`*.spec.tsx`）测试文件，并修复空 `.github/workflows/` 目录误判为已配置 CI（`OG-GOV-009`）的缺陷。
 - **对标 Socket.dev / Snyk 增强 `package-lock.json` v1 锁文件与明文 Git 源投毒检测（Round #67）**：
   - 修复 `InstallScriptScanner._scan_package_lock_integrity()` 仅扫描 v2/v3 `"packages"` 导致遗漏 npm v1 `"dependencies"` 锁文件投毒的缺陷；
   - 新增 `git://` 与 `git+http://` 明文 Git 传输依赖源告警（`OG-SUP-LOCK-001`）。
