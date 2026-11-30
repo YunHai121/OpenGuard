@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Socket.dev / Trivy / OSV-Scanner 增强 CVE 可达性分析覆盖与越界容错（Round #70）**：
+  - 在 `ReachabilityAnalyzer` 补充 `.mts` / `.cts` 现代 TypeScript 扩展名及 `export ... from '...'` 重导出解析，扩充 `python-dateutil`、`pyopenssl`、`python-magic`、`protobuf`、`attrs` 的 PyPI 导入别名映射；
+  - 为 `collect_imports_and_calls()` 补充符号链接越界 `relative_to()` `ValueError` 防护。
 - **对标 Interlynk sbomqs / Trivy 优化 CycloneDX SBOM 质量评分与漂移对比（Round #69）**：
   - 修复 `sbom_tools._is_copyleft()` 将 `MIT OR GPL-3.0-only` 双许可误判为强传染性 Copyleft 漂移的缺陷，并支持聚合组件多条 `licenses` 声明；
   - 增强 `score_sbom_quality()` `NTIA-2` 校验（识别 CycloneDX 1.5 `tools.components/services` 空对象与 `authors`），并对 `render_sbom_diff_markdown()` 漏洞描述中的换行与 `|` 进行安全转义。

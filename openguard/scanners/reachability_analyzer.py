@@ -35,6 +35,11 @@ PYPI_IMPORT_ALIASES: Dict[str, Set[str]] = {
     "ruamel.yaml": {"ruamel"},
     "google-genai": {"google"},
     "llama-index": {"llama_index"},
+    "python-dateutil": {"dateutil"},
+    "pyopenssl": {"openssl"},
+    "python-magic": {"magic"},
+    "protobuf": {"google"},
+    "attrs": {"attr", "attrs"},
 }
 
 # Vulnerable symbol map: CVE_ID -> set of lowercased vulnerable method/function call patterns
@@ -61,7 +66,7 @@ VULNERABLE_CVE_SYMBOLS: Dict[str, Set[str]] = {
 }
 
 JS_IMPORT_RE = re.compile(
-    r"""(?:import\s+(?:type\s+)?(?:\{[^}]*\}|\*\s+as\s+[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*(?:\s*,\s*\{[^}]*\})?)\s+from\s+|"""
+    r"""(?:(?:import|export)\s+(?:type\s+)?(?:\{[^}]*\}|\*(?:\s+as\s+[A-Za-z_$][\w$]*)?|[A-Za-z_$][\w$]*(?:\s*,\s*\{[^}]*\})?)\s+from\s+|"""
     r"""import\s*\(\s*|import\s+|require\s*\(\s*)["']([^"'\s]+)["']"""
 )
 JS_CALL_RE = re.compile(r"\b([A-Za-z_$][A-Za-z0-9_$.]*)\s*\(")
@@ -98,7 +103,11 @@ class ReachabilityAnalyzer:
             base = root
             excludes = exclude_patterns or []
             for dirpath, dirnames, filenames in os.walk(root):
-                rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+                try:
+                    rel_dir = Path(dirpath).resolve().relative_to(root).as_posix()
+                except ValueError:
+                    dirnames[:] = []
+                    continue
                 dirnames[:] = [
                     d
                     for d in sorted(dirnames)
@@ -112,7 +121,7 @@ class ReachabilityAnalyzer:
                     rel = fpath.relative_to(root).as_posix()
                     if is_path_excluded(rel, excludes):
                         continue
-                    if fpath.suffix.lower() in (".py", ".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs", ".go"):
+                    if fpath.suffix.lower() in (".py", ".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs", ".mts", ".cts", ".go"):
                         files.append(fpath)
 
         imports: Dict[str, Dict[str, List[str]]] = {
@@ -127,7 +136,10 @@ class ReachabilityAnalyzer:
         }
 
         for fpath in files:
-            rel = fpath.resolve().relative_to(base).as_posix()
+            try:
+                rel = fpath.resolve().relative_to(base).as_posix()
+            except ValueError:
+                rel = fpath.name
             ext = fpath.suffix.lower()
             try:
                 content = fpath.read_text(encoding="utf-8", errors="replace")
@@ -136,7 +148,7 @@ class ReachabilityAnalyzer:
 
             if ext == ".py":
                 self._extract_python_imports_and_calls(content, rel, imports["PyPI"], calls["PyPI"])
-            elif ext in (".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs"):
+            elif ext in (".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs", ".mts", ".cts"):
                 self._extract_js_imports_and_calls(content, rel, imports["npm"], calls["npm"])
             elif ext == ".go":
                 self._extract_go_imports(content, rel, imports["Go"])

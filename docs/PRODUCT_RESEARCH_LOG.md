@@ -1170,3 +1170,20 @@
 - 新增 `tests/test_v77_sbom_tools_sbomqs_alignment.py`（2 项回归测试），全量单测增至 **216 / 216 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #70 — 2026-11-30 11:33–11:38
+
+### 对标产品与可取之处
+- **Socket.dev / Trivy / OSV-Scanner**（Call-Graph 符号级 CVE 可达性分析）：支持现代 TypeScript ESM/CJS 扩展名（`.mts` / `.cts`）及 `export { ... } from '...'` / `export * from '...'` barrel 重导出识别，同时完善 PyPI 分发包名与导入模块名别名映射（`python-dateutil`、`pyopenssl`、`python-magic`、`protobuf`、`attrs`）。
+
+### 核心修复与优化
+1. **CVE 可达性分析覆盖与越界容错增强（`openguard/scanners/reachability_analyzer.py`）**：
+   - 补充 `.mts` / `.cts` 文件及 `export ... from '...'` 重导出解析，扩充 5 组 PyPI 导入别名映射；
+   - 为 `collect_imports_and_calls()` 补充符号链接越界 `relative_to()` `ValueError` 防护。
+
+### 验证结果
+- 新增 `tests/test_v78_reachability_mts_aliases_reexport.py`（2 项回归测试），全量单测增至 **218 / 218 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
