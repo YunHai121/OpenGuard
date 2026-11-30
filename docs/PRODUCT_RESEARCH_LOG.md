@@ -1442,3 +1442,22 @@
 - 新增 `tests/test_v93_governance_scorecard_platforms.py`（2 项回归测试），全量单测增至 **250 / 250 通过**（110.514s）；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #86 — 自动密钥修复器（SecretRemediator）语法安全性与多字面量精度加固（2026-11-30）
+
+### 对标产品与可取之处
+- **Gitleaks / TruffleHog / Snyk**（安全自动修复与零破坏性重构）：自动脱敏替换硬编码凭据时，必须保持目标语言 AST 语法合法、运算符优先级安全，并在右侧含多个字符串字面量（如 `"Bearer " + "ghp_..."`）时精准定位真实密钥而非误替前缀字符串。
+
+### 核心修复与优化
+1. **自动密钥修复器加固（`openguard/remediation/secret_remediator.py`）**：
+   - 修复 Python `f"..."` / `r"..."` / `u"..."` / `b"..."` 前缀字符串替换后残留前缀导致 `SyntaxError` 的隐患；
+   - 基于 `finding.matched_masked` 前缀精确匹配右侧多字面量中的真实密钥（如 `"Bearer " + "ghp_..."` 不再误替 `"Bearer "`）；
+   - 修复 `export const|let|var` 组合声明识别与连字符键名（如 `stripe-secret` -> `STRIPE_SECRET`）提取；
+   - JS/TS 替换表达式外层加括号 `(process.env.VAR || "")` 避免 `+` 运算符优先级错误，扩展 `SUPPORTED_EXTS` 覆盖 `.mjs`/`.cjs`/`.mts`/`.cts`/`.toml`/`.ini`/`.cfg`，并跳过已使用 `os.environ` 的行。
+
+### 验证结果
+- 新增 `tests/test_v94_secret_remediator_syntax_and_mjs.py`（2 项回归测试），全量单测增至 **252 / 252 通过**（113.232s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

@@ -74,7 +74,7 @@ def _find_python_import_insert_line(lines: List[str]) -> int:
 
 
 def _make_env_var_name(line: str, rule_id: str, index: int) -> str:
-    m = re.match(r"^\s*(?:export\s+|const\s+|let\s+|var\s+)?[\"']?([A-Za-z_][A-Za-z0-9_]*)[\"']?\s*[:=]", line)
+    m = re.match(r"^\s*(?:export\s+)?(?:const\s+|let\s+|var\s+)?[\"']?([A-Za-z_][A-Za-z0-9_-]*)[\"']?\s*[:=]", line)
     if m:
         candidate = re.sub(r"[^A-Za-z0-9_]", "_", m.group(1)).upper()
         if len(candidate) >= 3:
@@ -86,7 +86,10 @@ def _make_env_var_name(line: str, rule_id: str, index: int) -> str:
 class SecretRemediator:
     """Replaces hardcoded secrets with environment variable lookups and generates `.env.example`."""
 
-    SUPPORTED_EXTS = {".py", ".js", ".ts", ".jsx", ".tsx", ".yml", ".yaml", ".env", ".json"}
+    SUPPORTED_EXTS = {
+        ".py", ".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs", ".mts", ".cts",
+        ".yml", ".yaml", ".env", ".json", ".toml", ".ini", ".cfg",
+    }
 
     def remediate(
         self,
@@ -120,7 +123,7 @@ class SecretRemediator:
             lines = original_text.splitlines(keepends=True)
             ext = fpath.suffix.lower()
             is_py = ext == ".py"
-            is_js = ext in (".js", ".ts", ".jsx", ".tsx")
+            is_js = ext in (".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs", ".mts", ".cts")
 
             file_vars: List[str] = []
             fixed_here = 0
@@ -138,7 +141,7 @@ class SecretRemediator:
                 stripped_line = raw_line.rstrip("\r\n")
 
                 # Skip lines already reading env vars
-                if "os.getenv" in stripped_line or "process.env" in stripped_line:
+                if "os.getenv" in stripped_line or "os.environ" in stripped_line or "process.env" in stripped_line:
                     continue
 
                 var_name = _make_env_var_name(stripped_line, finding.rule_id, len(used_vars) + 1)
@@ -149,13 +152,22 @@ class SecretRemediator:
                 # Locate RHS after `=` or `:` so dict/JSON keys like `"api_key": "sk-..."` never get replaced
                 rhs_start = 0
                 sep_m = re.match(
-                    r"^\s*(?:export\s+|const\s+|let\s+|var\s+)?(?:[\"'][^\"'\n]+[\"']|[A-Za-z0-9_.\-\[\]\"']+)\s*[:=]\s*",
+                    r"^\s*(?:export\s+)?(?:const\s+|let\s+|var\s+)?(?:[\"'][^\"'\n]+[\"']|[A-Za-z0-9_.\-\[\]\"']+)\s*[:=]\s*",
                     stripped_line,
                 )
                 if sep_m:
                     rhs_start = sep_m.end()
 
-                quoted_m = re.search(r"([\"'])([^\"'\n]{6,})\1", stripped_line[rhs_start:])
+                quoted_matches = list(
+                    re.finditer(r"(?:[fFrRuUbB]{1,2})?([\"'])([^\"'\n]{6,})\1", stripped_line[rhs_start:])
+                )
+                quoted_m = None
+                if quoted_matches:
+                    mask_prefix = (finding.matched_masked or "").split("*")[0]
+                    if len(mask_prefix) >= 3:
+                        quoted_m = next((m for m in quoted_matches if mask_prefix in m.group(2)), None)
+                    if quoted_m is None:
+                        quoted_m = max(quoted_matches, key=lambda m: len(m.group(2)))
                 if quoted_m:
                     val_start = rhs_start + quoted_m.start()
                     val_end = rhs_start + quoted_m.end()
@@ -174,7 +186,7 @@ class SecretRemediator:
                     replacement_expr = f'os.getenv("{var_name}", "")'
                     updated = stripped_line[:val_start] + replacement_expr + stripped_line[val_end:]
                 elif is_js:
-                    replacement_expr = f'process.env.{var_name} || ""'
+                    replacement_expr = f'(process.env.{var_name} || "")'
                     updated = stripped_line[:val_start] + replacement_expr + stripped_line[val_end:]
                 elif fpath.name.lower().startswith(".env") or ext in (".yml", ".yaml"):
                     updated = stripped_line[:val_start] + f'"${{{var_name}}}"' + stripped_line[val_end:]

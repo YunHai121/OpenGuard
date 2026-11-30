@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Gitleaks / TruffleHog / Snyk 加固自动密钥修复器（SecretRemediator）语法安全性（Round #86）**：
+  - `openguard/remediation/secret_remediator.py`：修复 Python `f"..."` / `r"..."` 前缀字面量替换后残留前缀导致 `SyntaxError` 的隐患；JS/TS 替换表达式外层增加括号 `(process.env.VAR || "")` 避免 `+` 拼接时的运算符优先级错误；`_make_env_var_name()` 支持连字符键名（如 `stripe-secret` -> `STRIPE_SECRET`）；扩展 `SUPPORTED_EXTS` 覆盖 `.mjs`/`.cjs`/`.mts`/`.cts`/`.toml`/`.ini`/`.cfg`，并跳过已使用 `os.environ` 的行。
+  - 新增回归测试 `tests/test_v94_secret_remediator_syntax_and_mjs.py`（2 个测试用例）。
 - **对标 OpenSSF Scorecard 拓展多平台开源治理与 CI/CD 成熟度评估（Round #85）**：
   - `openguard/scanners/governance_checker.py`：`OG-GOV-001` 新增 `readme.md` / `README.zh-CN.md` / `README_zh.md` 识别（兼容 Linux 大小写敏感文件系统与中文主文档）；`OG-GOV-009` 补充 `.circleci/config.yml`、`Jenkinsfile` 与 `azure-pipelines.yml` CI 识别；`OG-GOV-011` 补充 `.gitlab/issue_templates` 与 `CODE_OF_CONDUCT.md` 识别；`OG-GOV-012` 补充 `.pre-commit-config.yaml` 声明式防线识别。
   - 新增回归测试 `tests/test_v93_governance_scorecard_platforms.py`（2 个测试用例）。
