@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Trivy / Checkov / Hadolint 增强 Dockerfile 多键环境变量密钥与 SetUID 提权检测（Round #96）**：
+  - `openguard/scanners/dockerfile_scanner.py`：修复 `OG-DOCKER-004` 在单行多键值对 `ENV`（如 `ENV NODE_ENV=production API_KEY=...`）时仅检查首键导致漏报硬编码凭据的缺陷；新增 `OG-DOCKER-010`（对标 Trivy `AVD-DS-0023`）检测 `RUN chmod +s` / `4755` SetUID/SetGID 容器提权隐患。
+  - 新增回归测试 `tests/test_v105_dockerfile_multienv_and_setuid.py`（2 个测试用例）。
 - **对标 SLSA v1.0 / in-toto Statement v1 / Sigstore 加固构建证明校验与跨平台路径规范化（Round #95）**：
   - `openguard/reporters/slsa_provenance.py`：修复 `verify_slsa_provenance()` 未校验 `predicate.buildDefinition.buildType`、`predicate.runDetails.builder.id` 与主审计对象 64 位 SHA-256 摘要格式导致空/伪造证明通过校验的缺陷；在 `render_slsa_provenance()` 中统一将 `subject[].name` 规范化为 POSIX 路径，并补充 `SECURITY.md` 与 `pom.xml` 摘要采集。
   - 新增回归测试 `tests/test_v104_slsa_provenance_validation.py`（2 个测试用例）。

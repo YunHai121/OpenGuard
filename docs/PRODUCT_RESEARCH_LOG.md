@@ -1621,3 +1621,20 @@
 - 新增 `tests/test_v104_slsa_provenance_validation.py`（2 项回归测试），全量单测增至 **268 / 268 通过**（108.996s）；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #96 — Dockerfile 多键环境变量凭据与 SetUID/SetGID 提权检测（2026-11-30）
+
+### 对标产品与可取之处
+- **Trivy / Checkov / Hadolint**（容器镜像层凭据防泄露与权限最小化）：Dockerfile 中常见单行多键值对 `ENV NODE_ENV=production API_KEY=...` 及裸 `API_KEY` / `SECRET` 命名，正则仅锚定行首单键会导致漏报；同时 `RUN chmod +s` / `4755` 设置 SetUID/SetGID 权限位会带来容器内提权风险（对标 Trivy `AVD-DS-0023`）。
+
+### 核心修复与优化
+1. **Dockerfile 安全扫描增强（`openguard/scanners/dockerfile_scanner.py`）**：
+   - 重构 `OG-DOCKER-004` 支持单行多键值对 `ENV`/`ARG` 逐项扫描，并修复裸 `API_KEY` / `SECRET` / `TOKEN` / `PASSWORD` 键名匹配；
+   - 新增 `OG-DOCKER-010` 检测 `RUN chmod +s` / `4755` SetUID/SetGID 容器提权隐患。
+
+### 验证结果
+- 新增 `tests/test_v105_dockerfile_multienv_and_setuid.py`（2 项回归测试），全量单测增至 **270 / 270 通过**（102.972s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

@@ -15,7 +15,12 @@ FROM_RE = re.compile(r"^\s*FROM\s+(?:--platform=\S+\s+)?([^\s]+)(?:\s+AS\s+([A-Z
 USER_RE = re.compile(r"^\s*USER\s+([^\s#]+)", re.I)
 ADD_URL_RE = re.compile(r"^\s*ADD\s+(?:--\S+\s+)*https?://", re.I)
 ENV_SECRET_RE = re.compile(
-    r"^\s*(?:ENV|ARG)\s+([A-Za-z_][A-Za-z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY)[A-Za-z0-9_]*)\s*(?:=|\s+)\s*['\"]?([^'\"\s#]+)['\"]?",
+    r"^\s*(?:ENV|ARG)\s+([A-Za-z_][A-Za-z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY)[A-Za-z0-9_]*|(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY)[A-Za-z0-9_]*)\s*(?:=|\s+)\s*['\"]?([^'\"\s#]+)['\"]?",
+    re.I,
+)
+ENV_ARG_LINE_RE = re.compile(r"^\s*(?:ENV|ARG)\s+(.+)$", re.I)
+ENV_SECRET_PAIR_RE = re.compile(
+    r"(?:^|\s)([A-Za-z_][A-Za-z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY)[A-Za-z0-9_]*|(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY)[A-Za-z0-9_]*)\s*=\s*['\"]?([^'\"\s#]+)['\"]?",
     re.I,
 )
 PIPE_SHELL_RE = re.compile(
@@ -30,6 +35,7 @@ COPY_SECRET_FILE_RE = re.compile(
 SAFE_ENV_TEMPLATE_RE = re.compile(r"\.env\.(?:example|sample|template|dist|test)\b", re.I)
 RUN_SUDO_RE = re.compile(r"^\s*RUN\b.*\bsudo\b", re.I)
 RUN_CHMOD_WORLD_RE = re.compile(r"^\s*RUN\b.*\bchmod\s+(?:-[A-Za-z]+\s+)*(?:0?777|a\+rwx|o\+w)\b", re.I)
+RUN_SETUID_RE = re.compile(r"^\s*RUN\b.*\bchmod\s+(?:-[A-Za-z]+\s+)*(?:[ugoa]*\+s|[2467][0-7]{3})\b", re.I)
 EXPOSE_RISKY_PORT_RE = re.compile(r"^\s*EXPOSE\s+.*\b(22|23|3389)(?:/(?:tcp|udp))?\b", re.I)
 
 
@@ -179,25 +185,47 @@ class DockerfileScanner:
                     )
                 )
 
-            # 4. ENV / ARG hardcoded secret
-            m_sec = ENV_SECRET_RE.match(raw)
-            if m_sec:
-                var_name, val = m_sec.group(1), m_sec.group(2)
-                is_ph, _ = is_likely_placeholder(val)
-                if not val.startswith("$") and not is_ph:
-                    findings.append(
-                        CodeSecurityFinding(
-                            rule_id="OG-DOCKER-004",
-                            rule_name="Hardcoded Secret in Dockerfile ENV/ARG",
-                            cwe_id="CWE-798",
-                            severity=Severity.CRITICAL,
-                            file_path=rel,
-                            line_number=idx,
-                            snippet=f"{var_name}=****",
-                            description=f"Dockerfile 通过 ENV/ARG 硬编码敏感变量 `{var_name}`，该凭据会永久固化在容器镜像层历史 (`docker history`) 中。",
-                            remediation="使用 Docker BuildKit `--mount=type=secret` 或运行时环境变量注入，切勿写入镜像层。",
-                        )
-                    )
+            # 4. ENV / ARG hardcoded secret (supports both space-separated and multi-key KEY=VAL lines)
+            m_env_line = ENV_ARG_LINE_RE.match(raw)
+            if m_env_line:
+                pair_matches = list(ENV_SECRET_PAIR_RE.finditer(m_env_line.group(1)))
+                if pair_matches:
+                    for mp in pair_matches:
+                        var_name, val = mp.group(1), mp.group(2)
+                        is_ph, _ = is_likely_placeholder(val)
+                        if not val.startswith("$") and not is_ph:
+                            findings.append(
+                                CodeSecurityFinding(
+                                    rule_id="OG-DOCKER-004",
+                                    rule_name="Hardcoded Secret in Dockerfile ENV/ARG",
+                                    cwe_id="CWE-798",
+                                    severity=Severity.CRITICAL,
+                                    file_path=rel,
+                                    line_number=idx,
+                                    snippet=f"{var_name}=****",
+                                    description=f"Dockerfile 通过 ENV/ARG 硬编码敏感变量 `{var_name}`，该凭据会永久固化在容器镜像层历史 (`docker history`) 中。",
+                                    remediation="使用 Docker BuildKit `--mount=type=secret` 或运行时环境变量注入，切勿写入镜像层。",
+                                )
+                            )
+                else:
+                    m_sec = ENV_SECRET_RE.match(raw)
+                    if m_sec:
+                        var_name, val = m_sec.group(1), m_sec.group(2)
+                        is_ph, _ = is_likely_placeholder(val)
+                        if not val.startswith("$") and not is_ph:
+                            findings.append(
+                                CodeSecurityFinding(
+                                    rule_id="OG-DOCKER-004",
+                                    rule_name="Hardcoded Secret in Dockerfile ENV/ARG",
+                                    cwe_id="CWE-798",
+                                    severity=Severity.CRITICAL,
+                                    file_path=rel,
+                                    line_number=idx,
+                                    snippet=f"{var_name}=****",
+                                    description=f"Dockerfile 通过 ENV/ARG 硬编码敏感变量 `{var_name}`，该凭据会永久固化在容器镜像层历史 (`docker history`) 中。",
+                                    remediation="使用 Docker BuildKit `--mount=type=secret` 或运行时环境变量注入，切勿写入镜像层。",
+                                )
+                            )
 
             # 5. ADD remote URL
             if ADD_URL_RE.match(raw):
@@ -244,6 +272,22 @@ class DockerfileScanner:
                         snippet=stripped[:180],
                         description="Dockerfile 构建指令使用 `sudo`，在无 TTY 容器环境中行为不可预测且违背最小权限原则（对标 Hadolint DL3004 / Trivy）。",
                         remediation="在构建阶段明确切换 `USER root` 执行必要安装后，再切换回非特权 `USER`。",
+                    )
+                )
+
+            # 10. Trivy AVD-DS-0023: SetUID / SetGID privilege escalation in RUN
+            if RUN_SETUID_RE.match(raw):
+                findings.append(
+                    CodeSecurityFinding(
+                        rule_id="OG-DOCKER-010",
+                        rule_name="SetUID / SetGID Bit Set in Dockerfile RUN",
+                        cwe_id="CWE-732",
+                        severity=Severity.HIGH,
+                        file_path=rel,
+                        line_number=idx,
+                        snippet=stripped[:180],
+                        description="Dockerfile `RUN` 指令设置了 SetUID/SetGID 权限位（`chmod +s` / `4755`），容器内低权限进程可借此提权为 root。",
+                        remediation="移除 SetUID/SetGID 权限位设置，改用最小权限能力（Linux Capabilities）或非特权运行模式。",
                     )
                 )
 
