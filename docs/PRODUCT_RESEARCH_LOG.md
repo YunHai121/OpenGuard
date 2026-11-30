@@ -1656,3 +1656,20 @@
 - 新增 `tests/test_v106_ci_zizmor_env_and_unsecure.py`（2 项回归测试），全量单测增至 **272 / 272 通过**（123.737s）；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #98 — Docker Compose 默认公网端口暴露修复与 `seccomp:unconfined` 隔离检测（2026-11-30）
+
+### 对标产品与可取之处
+- **Checkov / Trivy Config**（云原生 IaC 与容器编排静态安全扫描，`CKV_DOCKER_10` / `AVD-DS-0001`）：在 Docker Compose 端口映射中，省略 `host_ip`（如 `"6379:6379"` 或仅填写 `published: 27017`）与 IPv6 通配 `[::]:5432:5432` 默认绑定全网 `0.0.0.0`/`::`，仅显式 `127.0.0.1` / `::1` 才限于本地回环；此外 `security_opt` 配置 `seccomp:unconfined` 或 `apparmor:unconfined` 会关闭内核系统调用沙箱。
+
+### 核心修复与优化
+1. **Docker Compose 安全审计加固（`openguard/scanners/iac_scanner.py`）**：
+   - 修复 `OG-IAC-003` 对省略 `host_ip`、`/tcp` 后缀及 IPv6 `[::]` 通配端口映射漏报的问题，并保留 `127.0.0.1`/`::1` 本地回环安全放行；
+   - 新增 `OG-IAC-010`（`HIGH`，`CWE-250`）检测 `security_opt` 中的 `seccomp:unconfined` 与 `apparmor:unconfined`。
+
+### 验证结果
+- 新增 `tests/test_v107_iac_compose_ports_and_seccomp.py`（2 项回归测试），全量单测增至 **274 / 274 通过**（117.136s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

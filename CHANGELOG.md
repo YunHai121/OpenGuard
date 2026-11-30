@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 Checkov / Trivy 修复 Docker Compose 默认公网端口暴露漏报与 `seccomp:unconfined` 风险检测（Round #98）**：
+  - `openguard/scanners/iac_scanner.py`：修复 `OG-IAC-003` 对省略 `host_ip`（如 `"6379:6379"`、`published: 27017`）与 IPv6 通配绑定（`"[::]:5432:5432/tcp"`）默认暴露至 `0.0.0.0` / `::` 导致漏报的缺陷；新增 `OG-IAC-010`（对标 Checkov `CKV_DOCKER_10` / Trivy `AVD-DS-0001`）检测 `security_opt` 中的 `seccomp:unconfined` / `apparmor:unconfined`。
+  - 新增回归测试 `tests/test_v107_iac_compose_ports_and_seccomp.py`（2 个测试用例）。
 - **对标 Zizmor 加固 GitHub Actions 表达式注入上下文识别、高危 PR 检出与不安全指令检测（Round #97）**：
   - `openguard/scanners/ci_workflow_scanner.py`：修复 `OG-CI-004` 在 `env:` 安全环境变量绑定块内误报 `${{ github.event.* }}` 及漏报 `github.event.commits[0].message` / `author.name` 数组索引表达式的缺陷；扩展 `OG-CI-003` 覆盖 `refs/pull/.../merge`、`head.repo.full_name` 与 `gh pr checkout` 危险检出；新增 `OG-CI-010`（对标 Zizmor `unsecure-commands` / CVE-2020-15228）拦截 `ACTIONS_ALLOW_UNSECURE_COMMANDS: true`。
   - 新增回归测试 `tests/test_v106_ci_zizmor_env_and_unsecure.py`（2 个测试用例）。

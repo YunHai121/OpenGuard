@@ -261,19 +261,60 @@ class IaCScanner:
                         )
                     )
 
+            sec_opts = svc.get("security_opt") or []
+            if isinstance(sec_opts, list):
+                unconfined = [
+                    str(opt).strip()
+                    for opt in sec_opts
+                    if "seccomp:unconfined" in str(opt).lower() or "apparmor:unconfined" in str(opt).lower()
+                ]
+                if unconfined:
+                    ln = self._find_line(lines, "security_opt")
+                    findings.append(
+                        CodeSecurityFinding(
+                            rule_id="OG-IAC-010",
+                            rule_name="Docker Compose Seccomp / AppArmor Profile Disabled",
+                            cwe_id="CWE-250",
+                            severity=Severity.HIGH,
+                            file_path=rel,
+                            line_number=ln,
+                            snippet=f"{svc_name}: security_opt: {', '.join(unconfined)}",
+                            description=f"服务 `{svc_name}` 通过 `security_opt` 禁用了 Seccomp/AppArmor 内核系统调用隔离（`unconfined`），显著扩大容器逃逸攻击面（对标 Checkov / Trivy）。",
+                            remediation="移除 `seccomp:unconfined` / `apparmor:unconfined`，改用默认安全策略或最小自定义 Seccomp Profile。",
+                        )
+                    )
+
             ports = svc.get("ports") or []
             if isinstance(ports, list):
                 for p in ports:
                     if isinstance(p, dict):
                         host_ip = str(p.get("host_ip") or "").strip()
-                        host_port = str(p.get("published") or "").strip()
-                        p_str = f"{host_ip}:{host_port}"
-                        is_public = host_ip in ("0.0.0.0", "::")
+                        host_port = str(p.get("published") or "").strip().split("/")[0]
+                        p_str = f"{host_ip or '0.0.0.0'}:{host_port}"
+                        is_public = host_ip in ("", "0.0.0.0", "::", "[::]")
                     else:
                         p_str = str(p).strip().strip("'\"")
-                        segs = p_str.split(":")
-                        host_port = segs[1] if len(segs) >= 2 else ""
-                        is_public = p_str.startswith("0.0.0.0:")
+                        no_proto = p_str.split("/")[0]
+                        if no_proto.startswith("["):
+                            # IPv6 e.g. [::]:6379:6379 or [::1]:6379:6379
+                            bracket_end = no_proto.find("]")
+                            host_ip = no_proto[: bracket_end + 1] if bracket_end != -1 else ""
+                            rest = no_proto[bracket_end + 2 :] if bracket_end != -1 else ""
+                            segs = rest.split(":")
+                            host_port = segs[0] if len(segs) >= 2 else ""
+                            is_public = host_ip in ("[::]", "[0:0:0:0:0:0:0:0]")
+                        else:
+                            segs = no_proto.split(":")
+                            if len(segs) >= 3:
+                                host_ip, host_port = segs[0], segs[1]
+                                is_public = host_ip in ("", "0.0.0.0")
+                            elif len(segs) == 2:
+                                # Docker Compose omits host_ip -> binds 0.0.0.0 by default
+                                host_ip, host_port = "", segs[0]
+                                is_public = True
+                            else:
+                                host_port = ""
+                                is_public = False
                     if is_public and host_port in SENSITIVE_EXPOSED_PORTS:
                         ln = self._find_line(lines, host_port)
                         findings.append(
