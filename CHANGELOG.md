@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 SLSA v1.0 / in-toto Statement v1 / Sigstore 加固构建证明校验与跨平台路径规范化（Round #95）**：
+  - `openguard/reporters/slsa_provenance.py`：修复 `verify_slsa_provenance()` 未校验 `predicate.buildDefinition.buildType`、`predicate.runDetails.builder.id` 与主审计对象 64 位 SHA-256 摘要格式导致空/伪造证明通过校验的缺陷；在 `render_slsa_provenance()` 中统一将 `subject[].name` 规范化为 POSIX 路径，并补充 `SECURITY.md` 与 `pom.xml` 摘要采集。
+  - 新增回归测试 `tests/test_v104_slsa_provenance_validation.py`（2 个测试用例）。
 - **Web 工作台新增本地目录/文件可视化选择器与系统原生选择弹窗（Round #94 增强）**：
   - `openguard/web/app.py`：新增 `GET /api/fs/list`（目录/文件浏览、盘符与主目录快捷跳转、`is_repo` 项目仓自动标识）与 `POST /api/fs/dialog`（子进程调用 `tkinter.filedialog` 拉起系统原生文件夹/文件选择弹窗，无桌面环境优雅降级）。
   - `openguard/web/static/index.html`、`styles.css`、`app.js`：在扫描输入栏内新增 `选择目录/文件` 按钮与可视化目录/文件选择弹窗（支持实时过滤、上级跳转、一键选定当前目录及系统原生弹窗），无需用户手输长路径。

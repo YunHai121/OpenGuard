@@ -36,7 +36,7 @@ def render_slsa_provenance(report: AuditReport) -> Dict[str, Any]:
     seen_files: set[str] = set()
     if root.is_dir():
         for comp in report.components:
-            sf = (comp.source_file or "").strip()
+            sf = (comp.source_file or "").strip().replace("\\", "/")
             if not sf or sf in seen_files:
                 continue
             fpath = (root / sf).resolve()
@@ -48,7 +48,7 @@ def render_slsa_provenance(report: AuditReport) -> Dict[str, Any]:
                         "digest": {"sha256": _sha256_file(fpath)},
                     }
                 )
-        for key_file in ("LICENSE", "pyproject.toml", "package.json", "go.mod", "Cargo.toml"):
+        for key_file in ("LICENSE", "SECURITY.md", "pyproject.toml", "package.json", "go.mod", "Cargo.toml", "pom.xml"):
             if key_file in seen_files:
                 continue
             fpath = root / key_file
@@ -162,6 +162,28 @@ def verify_slsa_provenance(
         errors.append("Missing or empty subject list.")
         return False, errors
 
+    predicate = data.get("predicate")
+    if not isinstance(predicate, dict):
+        errors.append("Missing or invalid predicate object.")
+    else:
+        build_def = predicate.get("buildDefinition")
+        run_details = predicate.get("runDetails")
+        if not isinstance(build_def, dict) or not build_def.get("buildType"):
+            errors.append("Missing predicate.buildDefinition.buildType.")
+        if not isinstance(run_details, dict) or not isinstance(run_details.get("builder"), dict) or not run_details["builder"].get("id"):
+            errors.append("Missing predicate.runDetails.builder.id.")
+
+    for subj in subjects:
+        if not isinstance(subj, dict):
+            errors.append("Invalid subject entry (expected object).")
+            continue
+        name = str(subj.get("name", ""))
+        sha_val = str((subj.get("digest") or {}).get("sha256") or "")
+        if not sha_val:
+            errors.append(f"Missing sha256 digest for subject: {name}")
+        elif len(sha_val) != 64 or any(ch not in "0123456789abcdefABCDEF" for ch in sha_val):
+            errors.append(f"Invalid sha256 digest for subject: {name}")
+
     if repo_root is not None:
         root = Path(repo_root).resolve()
         for subj in subjects:
@@ -172,7 +194,6 @@ def verify_slsa_provenance(
                 continue
             expected_sha = (subj.get("digest") or {}).get("sha256")
             if not expected_sha:
-                errors.append(f"Missing sha256 digest for subject: {name}")
                 continue
             target = (root / name).resolve()
             if not target.is_file() or not target.is_relative_to(root):

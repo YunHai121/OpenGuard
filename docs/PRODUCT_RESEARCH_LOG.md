@@ -1604,3 +1604,20 @@
 - 新增 `tests/test_v102_baseline_monorepo_relative_diff.py`（2 项）与 `tests/test_v103_web_fs_picker.py`（2 项），全量单测增至 **266 / 266 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #95 — SLSA v1.0 / in-toto 构建证明结构校验与跨平台路径规范化（2026-11-30）
+
+### 对标产品与可取之处
+- **SLSA v1.0 / in-toto Statement v1 / Sigstore**（防伪造构建证明校验）：证明校验不仅要核对 `_type`、`predicateType` 与文件哈希，还必须强制校验 `predicate.buildDefinition.buildType`、`predicate.runDetails.builder.id` 以及全部 `subject`（含主审计对象）的 64 位十六进制 SHA-256 摘要，并保证跨平台（Windows/Linux）路径分隔符一致。
+
+### 核心修复与优化
+1. **SLSA 构建证明校验加固（`openguard/reporters/slsa_provenance.py`）**：
+   - 在 `verify_slsa_provenance()` 中新增 `predicate.buildDefinition.buildType`、`predicate.runDetails.builder.id` 与全量 `subject[].digest.sha256`（64 位十六进制）校验；
+   - 在 `render_slsa_provenance()` 中将 `subject[].name` 统一规范化为 POSIX 路径，并补充 `SECURITY.md` 与 `pom.xml` 摘要采集。
+
+### 验证结果
+- 新增 `tests/test_v104_slsa_provenance_validation.py`（2 项回归测试），全量单测增至 **268 / 268 通过**（108.996s）；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
