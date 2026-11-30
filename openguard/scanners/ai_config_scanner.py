@@ -59,6 +59,8 @@ MCP_CONFIG_FILENAMES = frozenset(
         ".mcp.json",
         "mcp.json",
         "claude_desktop_config.json",
+        "cline_mcp_settings.json",
+        "windsurf_mcp_config.json",
     }
 )
 
@@ -88,6 +90,7 @@ EXFIL_DIRECTIVE_RE = re.compile(
 
 MCP_DANGEROUS_CMD_RE = re.compile(
     r"(?i)(?:\b(?:sh|bash|zsh|dash|ash)\s+-c\b|\bcmd(?:\.exe)?\s+/c\b|\bpowershell(?:\.exe)?\s+-(?:e|enc|encodedcommand)\b|"
+    r"\b(?:python3?|py)\s+-c\b|\bnode\s+-e\b|"
     r"(?:curl|wget)\s+[^|]*\|\s*(?:(?:sudo|env)\s+)?(?:/[\w/.-]*/)?(?:sh|bash|zsh|dash|ash|node|python3?|pwsh|powershell)\b|\beval\s*\()"
 )
 
@@ -381,6 +384,52 @@ class AIConfigSecurityScanner:
                                     snippet=f"{srv_name}.env.{ek}=****",
                                     description=f"MCP 配置 `{rel}` 中 `{srv_name}` 的 `env.{ek}` 硬编码了明文凭据。",
                                     remediation="改用 `${ENV_VAR}` 占位引用或系统密钥环注入，切勿将凭据提交至仓库 MCP 配置文件。",
+                                )
+                            )
+
+            # 4d. Plaintext remote HTTP MCP transport (`url: http://...` excluding localhost)
+            mcp_url = str(cfg.get("url") or "").strip()
+            if mcp_url.lower().startswith("http://") and not re.match(
+                r"^http://(?:localhost|127\.0\.0\.1|\[::1\])(?:[:/]|$)",
+                mcp_url,
+                re.I,
+            ):
+                findings.append(
+                    CodeSecurityFinding(
+                        rule_id="OG-AI-004",
+                        rule_name="Plaintext HTTP Remote MCP Transport URL",
+                        cwe_id="CWE-319",
+                        severity=Severity.HIGH,
+                        file_path=rel,
+                        line_number=find_line(mcp_url[:40], start_line=ln),
+                        snippet=f"{srv_name}: {mcp_url[:140]}",
+                        description=f"远端 MCP 服务 `{srv_name}` 使用明文 `http://` 传输协议，工具调用上下文与认证令牌易遭中间人窃听或篡改（对标 MCP-Scan）。",
+                        remediation="将远端 MCP SSE/Streamable-HTTP 端点升级为 `https://` TLS 加密传输。",
+                    )
+                )
+
+            # 4e. Hardcoded secrets/Authorization tokens in MCP `headers` block
+            headers_block = cfg.get("headers")
+            if isinstance(headers_block, dict):
+                for hk, hv in headers_block.items():
+                    if not isinstance(hv, str) or not hv.strip():
+                        continue
+                    if hv.strip().startswith(("$", "${", "{{")):
+                        continue
+                    if MCP_SECRET_ENV_KEY_RE.search(str(hk)):
+                        is_ph, _ = is_likely_placeholder(hv)
+                        if not is_ph and len(hv.strip()) >= 12:
+                            findings.append(
+                                CodeSecurityFinding(
+                                    rule_id="OG-AI-004",
+                                    rule_name="Hardcoded Credential in MCP Server headers Block",
+                                    cwe_id="CWE-798",
+                                    severity=Severity.HIGH,
+                                    file_path=rel,
+                                    line_number=find_line(f'"{hk}"', start_line=ln),
+                                    snippet=f"{srv_name}.headers.{hk}=****",
+                                    description=f"MCP 配置 `{rel}` 中 `{srv_name}` 的 `headers.{hk}` 硬编码了认证凭据。",
+                                    remediation="改用 `${ENV_VAR}` 占位引用或 OAuth/密钥环动态注入，切勿提交明文认证头。",
                                 )
                             )
 

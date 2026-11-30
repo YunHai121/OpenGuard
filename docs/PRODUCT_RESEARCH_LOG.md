@@ -1321,3 +1321,20 @@
 - 新增 `tests/test_v86_iac_checkov_k8s_caps_tf_sg_rule.py`（2 项回归测试），全量单测增至 **236 / 236 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #79 — 2026-11-30 14:33–14:40
+
+### 对标产品与可取之处
+- **Invariant Labs MCP-Scan / Snyk Agent Scan**（AI MCP 传输与配置安全审计）：扩展识别 `cline_mcp_settings.json` 与 `windsurf_mcp_config.json`，拦截远端非本机明文 `http://` MCP 传输 URL（`CWE-319`）、`headers` 块硬编码认证凭据（`CWE-798`）及 `python -c`/`node -e` 内联执行载荷。
+
+### 核心修复与优化
+1. **远端 MCP 传输安全、认证头与内联脚本检测增强（`openguard/scanners/ai_config_scanner.py`）**：
+   - 在 `MCP_CONFIG_FILENAMES` 补充 `cline_mcp_settings.json` 与 `windsurf_mcp_config.json`；
+   - 在 `_scan_mcp_config()` 新增远端非本机 `http://` MCP URL（放行 `localhost`/`127.0.0.1`/`[::1]`）与 `headers` 硬编码认证凭据检测，并在 `MCP_DANGEROUS_CMD_RE` 补充 `python -c` / `python3 -c` / `node -e`。
+
+### 验证结果
+- 新增 `tests/test_v87_ai_mcp_http_headers_and_inline.py`（1 项回归测试），全量单测增至 **237 / 237 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。

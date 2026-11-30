@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 MCP-Scan / Snyk 增强远端 MCP 传输安全、认证头与内联脚本检测（Round #79）**：
+  - 在 `AIConfigSecurityScanner` 扩展识别 `cline_mcp_settings.json` 与 `windsurf_mcp_config.json`，新增远端非本机明文 `http://` MCP URL（`CWE-319`）与 `headers` 硬编码认证凭据检测（`CWE-798`）；
+  - 在 `MCP_DANGEROUS_CMD_RE` 补充检出 `python -c` / `python3 -c` / `node -e` 内联执行载荷。
 - **对标 Checkov / Trivy-Config 增强 Kubernetes 内核权限与 Terraform 独立安全组规则审计（Round #78）**：
   - 在 `IaCScanner._scan_kubernetes_yaml()` 补充审计 `ephemeralContainers` 及容器 `securityContext.capabilities.add` 高危内核权限（`ALL`/`SYS_ADMIN`/`NET_ADMIN`/`SYS_PTRACE`/`SYS_MODULE`，`OG-IAC-004`）；
   - 在 `IaCScanner._scan_terraform()` 扩展支持独立 `resource "aws_security_group_rule"` (`type = "ingress"`) 的 `0.0.0.0/0` / `::/0` 公网暴露检测（`OG-IAC-007`），并忽略 `egress` 出站规则。
