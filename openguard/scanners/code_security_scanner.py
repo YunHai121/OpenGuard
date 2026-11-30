@@ -517,7 +517,7 @@ class CodeSecurityScanner:
                         remediation="移除 `InsecureSkipVerify: true` 并配置受信任的 `RootCAs`。",
                     )
                 )
-            if re.search(r'exec\.Command\s*\(\s*"(?:sh|bash|cmd)"\s*,\s*"(?:-c|/C)"', line):
+            if re.search(r'exec\.Command(?:Context)?\s*\([^)]*"(?:sh|bash|cmd)"\s*,\s*"(?:-c|/C)"', line):
                 findings.append(
                     CodeSecurityFinding(
                         rule_id="OG-SAST-GO-002",
@@ -529,6 +529,34 @@ class CodeSecurityScanner:
                         snippet=stripped[:180],
                         description="通过 `exec.Command(\"sh\", \"-c\", ...)` 调用 Shell 解释器执行命令，存在命令注入风险。",
                         remediation="直接传入目标可执行文件与参数数组 `exec.Command(bin, arg1, arg2)` 避免 Shell 解析。",
+                    )
+                )
+            if re.search(r"\.\s*(?:Query|QueryRow|Exec)(?:Context)?\s*\(\s*(?:[^,]+,\s*)?fmt\.Sprintf\s*\(", line):
+                findings.append(
+                    CodeSecurityFinding(
+                        rule_id="OG-SAST-GO-004",
+                        rule_name="Go SQL Injection via fmt.Sprintf Query Construction",
+                        cwe_id="CWE-89",
+                        severity=Severity.HIGH,
+                        file_path=file_path,
+                        line_number=idx,
+                        snippet=stripped[:180],
+                        description="使用 `fmt.Sprintf` 拼接 SQL 查询并传入 `database/sql` 执行接口，存在 SQL 注入风险（对标 GoSec G201）。",
+                        remediation="改用参数化占位符（如 `db.Query(\"SELECT ... WHERE id = $1\", id)`）。",
+                    )
+                )
+            if re.search(r"\btemplate\.(?:HTML|JS|URL)\s*\(", line):
+                findings.append(
+                    CodeSecurityFinding(
+                        rule_id="OG-SAST-GO-005",
+                        rule_name="Unescaped Go html/template Type Cast (XSS Risk)",
+                        cwe_id="CWE-79",
+                        severity=Severity.MEDIUM,
+                        file_path=file_path,
+                        line_number=idx,
+                        snippet=stripped[:180],
+                        description="使用 `template.HTML`/`JS`/`URL` 显式绕过 `html/template` 自动转义机制，若传入外部输入可导致 XSS（对标 GoSec G203）。",
+                        remediation="直接向模板传入原生 `string` 保持自动转义，或经严格 HTML 白名单净化后再转换。",
                     )
                 )
             if re.search(r'"crypto/(?:md5|sha1)"', line):
@@ -568,18 +596,35 @@ class CodeSecurityScanner:
                         remediation="改用 JSON/Protobuf 等安全格式，或通过 `ObjectInputFilter` / `resolveClass` 严格白名单限制反序列化类。",
                     )
                 )
-            if re.search(r"Runtime\.getRuntime\(\)\.exec\s*\(", line):
+            if re.search(
+                r'Runtime\.getRuntime\(\)\.exec\s*\(|new\s+ProcessBuilder\s*\([^)]*"(?:sh|bash|cmd(?:\.exe)?)"\s*,\s*"(?:-c|/c|/C)"',
+                line,
+            ):
                 findings.append(
                     CodeSecurityFinding(
                         rule_id="OG-SAST-JAVA-002",
-                        rule_name="Java OS Command Execution Risk (Runtime.exec)",
+                        rule_name="Java OS Command Execution Risk (Runtime.exec / Shell ProcessBuilder)",
                         cwe_id="CWE-78",
                         severity=Severity.HIGH,
                         file_path=file_path,
                         line_number=idx,
                         snippet=stripped[:180],
-                        description="调用 `Runtime.getRuntime().exec()` 执行系统命令，若拼接外部输入易导致命令注入。",
-                        remediation="改用 `ProcessBuilder` 并以参数数组传参，同时对外部参数做严格白名单校验。",
+                        description="调用 `Runtime.getRuntime().exec()` 或通过 `ProcessBuilder` 启动 Shell 解释器执行命令，若拼接外部输入易导致命令注入。",
+                        remediation="改用 `ProcessBuilder` 直接传递目标可执行文件与参数数组，避免经由 `sh -c`/`cmd /c` 解析。",
+                    )
+                )
+            if re.search(r"\b(?:ScriptEngine|SpelExpressionParser)\b|\.\s*parseExpression\s*\(", line):
+                findings.append(
+                    CodeSecurityFinding(
+                        rule_id="OG-SAST-JAVA-004",
+                        rule_name="Java Dynamic Expression / ScriptEngine Code Injection Risk",
+                        cwe_id="CWE-94",
+                        severity=Severity.HIGH,
+                        file_path=file_path,
+                        line_number=idx,
+                        snippet=stripped[:180],
+                        description="使用 `ScriptEngine` 或 Spring `SpelExpressionParser.parseExpression()` 动态求值表达式，若表达式可控可触发 RCE（对标 SpotBugs / Semgrep）。",
+                        remediation="改用 `SimpleEvaluationContext` 严格限制 SpEL 权限，或禁止外部输入进入表达式解析器。",
                     )
                 )
             if not has_xxe_guard and re.search(r"\b(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory)\.newInstance\s*\(", line):

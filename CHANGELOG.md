@@ -5,6 +5,9 @@ All notable changes to **OpenGuard (开源卫士)** are documented in this file 
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **对标 GoSec / SpotBugs / Semgrep 增强 Go 与 Java 多语言 SAST 规则（Round #80）**：
+  - 在 `CodeSecurityScanner._scan_go_patterns()` 新增 `OG-SAST-GO-004`（`database/sql` `fmt.Sprintf` SQL 注入，对标 GoSec G201）、`OG-SAST-GO-005`（`template.HTML`/`JS`/`URL` XSS 绕过，对标 GoSec G203），并扩展 `OG-SAST-GO-002` 覆盖 `exec.CommandContext(..., "bash", "-c", ...)`；
+  - 在 `CodeSecurityScanner._scan_java_patterns()` 扩展 `OG-SAST-JAVA-002` 覆盖 `ProcessBuilder("sh", "-c", ...)`，并新增 `OG-SAST-JAVA-004`（`ScriptEngine` / Spring `SpelExpressionParser.parseExpression` 代码注入）。
 - **对标 MCP-Scan / Snyk 增强远端 MCP 传输安全、认证头与内联脚本检测（Round #79）**：
   - 在 `AIConfigSecurityScanner` 扩展识别 `cline_mcp_settings.json` 与 `windsurf_mcp_config.json`，新增远端非本机明文 `http://` MCP URL（`CWE-319`）与 `headers` 硬编码认证凭据检测（`CWE-798`）；
   - 在 `MCP_DANGEROUS_CMD_RE` 补充检出 `python -c` / `python3 -c` / `node -e` 内联执行载荷。

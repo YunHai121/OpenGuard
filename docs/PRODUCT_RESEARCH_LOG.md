@@ -1338,3 +1338,20 @@
 - 新增 `tests/test_v87_ai_mcp_http_headers_and_inline.py`（1 项回归测试），全量单测增至 **237 / 237 通过**；
 - `node --check openguard/web/static/app.js` 零语法错误；
 - 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
+
+---
+
+## Round #80 — 2026-11-30 14:53–14:58
+
+### 对标产品与可取之处
+- **GoSec / SpotBugs / Semgrep**（Go 与 Java 多语言 SAST 规则）：在 Go 中识别 `exec.CommandContext(..., "bash", "-c", ...)`、`database/sql` `fmt.Sprintf` SQL 注入（GoSec G201）与 `template.HTML`/`JS`/`URL` XSS 绕过（GoSec G203）；在 Java 中识别 `ProcessBuilder("sh", "-c", ...)` 与 `ScriptEngine` / Spring `SpelExpressionParser.parseExpression` 动态表达式注入。
+
+### 核心修复与优化
+1. **Go 与 Java 多语言 SAST 规则扩展（`openguard/scanners/code_security_scanner.py`）**：
+   - 在 `_scan_go_patterns()` 扩展 `OG-SAST-GO-002`（`exec.CommandContext`），新增 `OG-SAST-GO-004`（`fmt.Sprintf` SQLi）与 `OG-SAST-GO-005`（`template.HTML`/`JS`/`URL` XSS）；
+   - 在 `_scan_java_patterns()` 扩展 `OG-SAST-JAVA-002`（`ProcessBuilder` Shell 调用），新增 `OG-SAST-JAVA-004`（`ScriptEngine` / SpEL 代码注入）。
+
+### 验证结果
+- 新增 `tests/test_v88_sast_go_java_gosec_spotbugs.py`（3 项回归测试），全量单测增至 **240 / 240 通过**；
+- `node --check openguard/web/static/app.js` 零语法错误；
+- 自身审计：**100.0/100 (A+)**，合规映射 **COMPLIANT (8/8 · 100.0%)**，`openguard doctor .` `OK=6 | WARN=1 | ERROR=0`。
